@@ -86,7 +86,7 @@ export const publicationSources = [
     homepage_url: 'https://news.un.org/',
     section: 'World',
     trust_tier: 1,
-    active: true,
+    active: false,
   },
 ] as const;
 

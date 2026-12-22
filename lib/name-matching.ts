@@ -315,6 +315,7 @@ export function surnameBelongsToSomeoneElse(
   for (const at of wholeWordOffsets(foldAccents(lower), surname)) {
     const end = at + surname.length;
     if (
+      hyphenatedWith(text, at, end) ||
       isOutsider(neighbourBefore(text, at)) ||
       isOutsider(tokenAfter(text, end))
     )
@@ -347,6 +348,28 @@ function outsiderTest(ownName: string, aliases: readonly string[] = []) {
       !HONORIFICS.has(token.toLowerCase().replace(/[.,]+$/, ''))
     );
   };
+}
+
+/**
+ * The other half of a hyphenated name this word is only part of, or ''.
+ *
+ * "Hurtado" in "Martha Guzman-Hurtado" is not State Sen. Melissa Hurtado; the
+ * hyphen made it look like a whole word. A capital on the far side is what
+ * makes it a name: "Newsom-backed" and "anti-Trump" still mean the person.
+ * A register name with its own hyphen ("Bauer-Kahan") is matched whole, so
+ * nothing is joined to it. `text` must have its original capitals.
+ */
+function hyphenatedWith(text: string, start: number, end: number) {
+  const before = text.slice(Math.max(0, start - 40), start).match(/(\p{L}[\p{L}'.]*)-$/u)?.[1];
+  // "Al-Thani" is one surname with its particle, not two names joined.
+  if (
+    before &&
+    startsCapital(before) &&
+    !PARTICLES.has(before.toLowerCase())
+  )
+    return before;
+  const after = text.slice(end, end + 40).match(/^-(\p{L}[\p{L}'.]*)/u)?.[1];
+  return after && startsCapital(after) ? after : '';
 }
 
 /** `lower` must already be folded (see foldAccents); `word` is folded here. */
@@ -749,10 +772,9 @@ export function matchPeople<T extends NameCandidate>(
   const found = new Map<T, Mention<T>>();
   for (const row of rows) {
     const spans = fullForms(row).flatMap((form) =>
-      [...wholeWordOffsets(lower, form)].map((at) => ({
-        start: at,
-        end: at + needle(form).length,
-      })),
+      [...wholeWordOffsets(lower, form)]
+        .map((at) => ({ start: at, end: at + needle(form).length }))
+        .filter((span) => !hyphenatedWith(original, span.start, span.end)),
     );
     if (!spans.length) continue;
     const hit = {
@@ -787,6 +809,15 @@ export function matchPeople<T extends NameCandidate>(
 
     for (const at of offsets) {
       if (!startsCapital(original.slice(at))) continue;
+      const joined = hyphenatedWith(original, at, at + surname.length);
+      if (joined) {
+        // Somebody else's surname, so a later bare "Hurtado" is theirs too;
+        // unless both halves are people here, as in "the Trump-Vance ticket",
+        // where the pair says nothing about either.
+        if (!carriers.has(foldAccents(joined.toLowerCase())))
+          for (const row of group) against.add(row);
+        continue;
+      }
       const title = titleBefore(original, at, bills);
       if (title) {
         // A title settles it without the neighbour check, which would read the

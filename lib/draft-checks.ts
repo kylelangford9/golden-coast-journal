@@ -141,6 +141,9 @@ export function unsourcedJurisdictionCounts(text: string, sourceText: string) {
       // counts of counties.
       const before = value.slice(Math.max(0, match.index - 12), match.index);
       if (
+        // "300 state initiatives" counts initiatives; there are not 300 states.
+        (match[2].toLowerCase() === 'state' &&
+          Number(match[1].replace(/,/g, '')) > 60) ||
         /^(?:1[89]|20)\d\d$/.test(match[1]) ||
         /\d\s*[‐‑–-]\s*$/.test(before) ||
         /\b(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.?\s*$/i.test(
@@ -156,6 +159,111 @@ export function unsourcedJurisdictionCounts(text: string, sourceText: string) {
   };
   const inSource = counted(sourceText, 2);
   return [...counted(text, 0)].filter((count) => !inSource.has(count));
+}
+
+/** Apply a correction everywhere except inside double quotation marks. */
+function outsideQuotations(text: string, correct: (part: string) => string) {
+  return text
+    .split(/(“[^“”]*”|"[^"]*")/)
+    .map((part, index) => (index % 2 ? part : correct(part)))
+    .join('');
+}
+
+/**
+ * Attorneys general counted as states, put back in the source's own terms:
+ * "18-state coalition" becomes "coalition of 18 attorneys general". Such a
+ * coalition can include the District of Columbia and the territories. The
+ * drafting rules forbid it and the model did it three times on Dec. 21, 2026.
+ *
+ * Corrected only when the source counts that many attorneys general and does
+ * not count that many states. Any other wording is left for draftProblems to
+ * hold, because a guess here would publish itself.
+ */
+export function correctAttorneysGeneralCounts(text: string, sourceText: string) {
+  const counts = unsourcedJurisdictionCounts(text, sourceText)
+    .map((count) => count.match(/^(\d+) state$/)?.[1])
+    .filter((count): count is string => Boolean(count))
+    .filter((count) =>
+      new RegExp(
+        `(?<![\\d,.])${count}\\s+(?:other\\s+|state\\s+)?attorneys\\s+general`,
+        'i',
+      ).test(sourceText),
+    );
+  return counts.reduce(
+    (copy, count) =>
+      outsideQuotations(copy, (part) =>
+        part
+          .replace(
+            new RegExp(
+              `(?:(\\ban?)\\s+)?(?<![\\d,.])${count}[\\s‐‑–-]+state\\s+((?:bipartisan|multistate)\\s+)?coalition\\b(?!\\s+of\\b)`,
+              'gi',
+            ),
+            (_, article?: string, kind?: string) =>
+              `${article ? (article.startsWith('A') ? 'A ' : 'a ') : ''}${kind || ''}coalition of ${count} attorneys general`,
+          )
+          .replace(
+            new RegExp(
+              `(?<![\\d,.])${count}\\s+state\\s+attorneys\\s+general\\b`,
+              'gi',
+            ),
+            `${count} attorneys general`,
+          )
+          .replace(
+            new RegExp(
+              `(?<![\\d,.])${count}\\s+states\\b(?!\\s+(?:and|or)\\b|[’'])`,
+              'gi',
+            ),
+            `${count} attorneys general`,
+          ),
+      ),
+    text,
+  );
+}
+
+/**
+ * A county release's headline, with the county named in it.
+ *
+ * On its own page "County appoints a director" is clear; on the front page of
+ * a statewide paper it is not, and it published itself that way on Dec. 21,
+ * 2026. A headline opening "County" gets the name in place; any other gets it
+ * in front, the way the paper already writes "San Diego County: Don't pack a
+ * pest". It is corrected, never held, because these releases include
+ * evacuation orders that cannot wait for the morning.
+ */
+export function nameCountyInHeadline(title: string, sourceName: string) {
+  const place = (sourceName.match(/^County of (.+)$/) ||
+    sourceName.match(/^(.+) County$/))?.[1]?.trim();
+  if (!place) return title;
+  const losAngeles = place === 'Los Angeles';
+  // "Orange" alone is a colour and a city; every other name is only a place.
+  const named =
+    place === 'Orange'
+      ? /\b(?:Orange County|OC)\b/
+      : losAngeles
+        ? /\b(?:Los Angeles|LA|L\.A\.)(?![\p{L}\p{N}])/u
+        : new RegExp(`\\b${place}\\b`);
+  if (named.test(title)) return title;
+  const county = losAngeles ? 'LA County' : `${place} County`;
+  return /^County\b(?! of\b)/.test(title)
+    ? title.replace(/^County\b/, county)
+    : `${county}: ${title}`;
+}
+
+/** The mistakes that have one right answer, corrected before the checks run. */
+export function correctDraft<D extends DraftForChecks>(
+  draft: D,
+  sourceText: string,
+  sourceName: string,
+): D {
+  const counted = (text: string) =>
+    correctAttorneysGeneralCounts(text, sourceText);
+  return {
+    ...draft,
+    title: nameCountyInHeadline(counted(draft.title), sourceName),
+    dek: counted(draft.dek),
+    body: draft.body.map(counted),
+    keyPoints: draft.keyPoints.map(counted),
+  };
 }
 
 /**

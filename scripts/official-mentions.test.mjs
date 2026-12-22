@@ -287,6 +287,34 @@ assert.deepEqual(
   'the register’s "Dr." is not part of the name the copy prints',
 );
 
+// Part of a hyphenated name is not the name. The first is from the published
+// San Bernardino County "Year of the Job" story, which linked a state senator.
+const HYPHENS = [
+  ...REGISTER,
+  { name: 'Melissa Hurtado', office: 'State Senator' },
+  { name: 'Lola Smallwood-Cuevas', office: 'State Senator' },
+];
+const joined = (text) => matchPeople(text, HYPHENS).map((hit) => hit.row.name);
+assert.deepEqual(
+  joined('Martha Guzman-Hurtado, Chief Communications Officer for San Bernardino County, said the work is underway.'),
+  [],
+  'the county spokesperson is not Sen. Melissa Hurtado',
+);
+assert.deepEqual(joined('Martha Guzman‑Hurtado spoke. Hurtado said more would follow.'), []);
+assert.deepEqual(joined('Melissa Hurtado-Lopez won the prize.'), [], 'nor is a longer surname');
+assert.deepEqual(joined('Sen. Hurtado thanked Martha Guzman-Hurtado.'), ['Melissa Hurtado']);
+assert.deepEqual(joined('Sen. Smallwood‑Cuevas and AB 1577 (Bauer-Kahan) advanced.').sort(), [
+  'Lola Smallwood-Cuevas',
+  'Rebecca Bauer-Kahan',
+]);
+assert.deepEqual(joined('The board weighed a Newsom-backed bill.'), ['Gavin Newsom']);
+assert.deepEqual(joined('The anti-Trump march drew thousands.'), ['Donald J. Trump']);
+assert.deepEqual(
+  joined('The Trump-Vance ticket won. Trump said so.'),
+  ['Donald J. Trump'],
+  'two people here joined by a hyphen do not cancel each other',
+);
+
 // Most prominent first. The published story names eight legislators and the
 // rail shows four; alphabetical order used to cut the lead author.
 const chatbots = named(

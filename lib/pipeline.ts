@@ -4,7 +4,7 @@ import {
   selectEditorialAsset,
   toAsset,
 } from '@/lib/editorial-assets';
-import { draftProblems } from '@/lib/draft-checks';
+import { correctDraft, draftProblems } from '@/lib/draft-checks';
 import { getEditorialSettings, getVoiceFromPlaybook } from '@/lib/editorial-settings';
 import { ingestAssetRequests } from '@/lib/asset-intake';
 import {
@@ -18,7 +18,13 @@ import { getSupabase, unwrap } from '@/lib/supabase-server';
 import { decodeHtmlEntities } from '@/lib/text';
 import { notifyWebSubHub } from '@/lib/websub';
 import { articleUrl, submitToIndexNow } from '@/lib/indexnow';
-import { isPermanentFailure, rankCandidates } from '@/lib/candidate-selection';
+import {
+  isPermanentFailure,
+  MODEL_DECLINED,
+  namesCalifornia,
+  parseDraftReply,
+  rankCandidates,
+} from '@/lib/candidate-selection';
 
 type FeedEntry = {
   title: string;
@@ -40,6 +46,11 @@ type SourceRow = {
    * local sources ahead of national feeds with an update, not a deploy.
    */
   priority: number | null;
+  /**
+   * A national or world source: its items are drafted only when they have a
+   * California angle, and are otherwise retired without reaching the queue.
+   */
+  california_angle_required?: boolean | null;
   last_fetched_at: string | null;
 };
 type CandidateRow = {
@@ -123,13 +134,23 @@ async function stableId(value: string) {
     .join('');
 }
 
-async function fetchReadablePage(url: string) {
+/** Who the Journal says it is, on feeds and pages alike, and where to ask. */
+function journalUserAgent() {
   const publicationUrl =
     process.env.SITE_URL || 'https://www.goldencoastjournal.com';
+  return `GoldenCoastJournalBot/1.0 (+${publicationUrl}/standards)`;
+}
+
+/**
+ * An item from a national source with nothing in it for California. Not a
+ * failure: 18 of the 24 drafts waiting on the morning of Dec. 22, 2026 were
+ * these, and each one took a person's time to reject.
+ */
+class OffMissionError extends Error {}
+
+async function fetchReadablePage(url: string) {
   const response = await fetch(url, {
-    headers: {
-      'user-agent': `GoldenCoastJournalBot/1.0 (+${publicationUrl}/standards)`,
-    },
+    headers: { 'user-agent': journalUserAgent() },
     signal: AbortSignal.timeout(SOURCE_PAGE_TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`Source returned ${response.status}`);
@@ -152,13 +173,15 @@ type RecentStory = { slug: string; title: string };
 function extractOutputText(payload: unknown): string {
   const data = payload as {
     output_text?: unknown;
-    output?: Array<{ content?: Array<{ type?: string; text?: unknown }> }>;
+    output?: Array<{ content?: Array<{ type?: string; text?: unknown; refusal?: string }> }>;
   };
   if (typeof data.output_text === 'string') return data.output_text;
   for (const item of data.output || []) {
     for (const content of item.content || []) {
       if (content.type === 'output_text' && typeof content.text === 'string')
         return content.text;
+      if (content.type === 'refusal')
+        throw new Error(`${MODEL_DECLINED}: ${content.refusal || 'no reason given'}`);
     }
   }
   throw new Error('The model returned no article text');
@@ -176,6 +199,11 @@ export async function draftCandidate(
   recent: RecentStory[],
 ) {
   const sourceText = await fetchReadablePage(candidate.external_url);
+  if (
+    source.california_angle_required &&
+    !namesCalifornia(`${candidate.title} ${candidate.summary} ${sourceText}`)
+  )
+    throw new OffMissionError('The source never names California');
   const photos = await photoOptionsForStory({
     section: source.section,
     text: `${candidate.title} ${candidate.summary} ${sourceText}`,
@@ -220,6 +248,7 @@ export async function draftCandidate(
               'section',
               'confidence',
               'photoId',
+              'californiaAngle',
               'duplicateOf',
             ],
             properties: {
@@ -255,6 +284,7 @@ export async function draftCandidate(
                 type: 'string',
                 enum: [...photos.map((photo) => photo.id), 'none'],
               },
+              californiaAngle: { type: 'boolean' },
               duplicateOf: {
                 type: 'string',
                 enum: [...recent.map((story) => story.slug), 'none'],
@@ -272,7 +302,9 @@ export async function draftCandidate(
       `AI Gateway drafting failed with ${response.status}${requestId ? ` (${requestId})` : ''}`,
     );
   }
-  const draft = JSON.parse(extractOutputText(await response.json())) as {
+  const written = parseDraftReply(
+    extractOutputText(await response.json()),
+  ) as {
     title: string;
     dek: string;
     body: string[];
@@ -280,8 +312,12 @@ export async function draftCandidate(
     section: string;
     confidence: number;
     photoId: string;
+    californiaAngle: boolean;
     duplicateOf: string;
   };
+  if (source.california_angle_required && !written.californiaAngle)
+    throw new OffMissionError('No California angle');
+  const draft = correctDraft(written, sourceText, source.name);
   // Checked as the model wrote it, before house punctuation turns its dashes
   // into semicolons, so a quotation with a dash is caught rather than altered.
   const problems = draftProblems(draft, sourceText);
@@ -353,6 +389,7 @@ export async function runEditorialPipeline() {
   let reviewBacklog = 0;
   let draftingSkipped: string | null = null;
   let heldByChecks = 0;
+  let offMission = 0;
   let reviewOnlyPaused = false;
   let webSubNotifications = 0;
   let webSubFailures = 0;
@@ -378,7 +415,7 @@ export async function runEditorialPipeline() {
       activeSources.map(async (source) => {
         try {
           const response = await fetch(source.feed_url, {
-            headers: { 'user-agent': 'GoldenCoastJournalBot/1.0' },
+            headers: { 'user-agent': journalUserAgent() },
             signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
           });
           if (!response.ok)
@@ -560,15 +597,15 @@ export async function runEditorialPipeline() {
             draft.confidence >= settings.minConfidenceToPublish &&
             !draft.problems.length;
           if (canPublishItself(source) && draft.problems.length) heldByChecks++;
-          // The model's choice when it made one; otherwise the keyword pick,
-          // so the review queue still shows a picture, on a draft that cannot
-          // publish itself without a person choosing a better one.
+          // The model's choice when it made one; otherwise one of the desk's
+          // generic pictures, on a draft that cannot publish itself without a
+          // person choosing a better one. The headline is deliberately not
+          // passed: matching it by keyword overruled the model's "none" and put
+          // Shop With a Cop on a story about another gift drive.
           const image = draft.photo
             ? toAsset(draft.photo)
             : await selectEditorialAsset({
                 section: draft.section,
-                title: draft.title,
-                dek: draft.dek,
                 rotationKey: candidate.external_url,
               });
           const articleId = crypto.randomUUID();
@@ -642,6 +679,18 @@ export async function runEditorialPipeline() {
             'Unable to mark candidate processed',
           );
         } catch (error) {
+          if (error instanceof OffMissionError) {
+            // Retired without a draft, and without using up one of the run's
+            // attempts; the time budget still bounds how many are read.
+            offMission++;
+            attempts--;
+            await db
+              .from('gcj_story_candidates')
+              .update({ status: 'rejected' })
+              .eq('id', candidate.id)
+              .eq('status', 'selected');
+            continue;
+          }
           const message =
             error instanceof Error ? error.message : 'draft failed';
           // A page that refused the Journal will refuse it next hour too; it
@@ -670,6 +719,7 @@ export async function runEditorialPipeline() {
       draftingSkipped,
       reviewOnlyPaused,
       heldByChecks,
+      offMission,
       durationMs: Date.now() - Date.parse(startedAt),
       aiConfigured: Boolean(gatewayToken),
       autoPublish: settings.autoPublish,

@@ -41,6 +41,22 @@ assert.match(
 );
 assert.match(pipeline, /if \(!photo\) problems\.push\('no approved photograph shows this story'\)/);
 
+assert.doesNotMatch(
+  pipeline,
+  /selectEditorialAsset\(\{[^}]*(?:title|dek):/,
+  'the placeholder must not be matched to the headline: that overrules the model’s "none"',
+);
+
+// National sources are screened for California before a model is called, and
+// an item retired that way is not a failure.
+assert.match(
+  pipeline,
+  /california_angle_required &&\s*!namesCalifornia\([\s\S]*?throw new OffMissionError[\s\S]*?ai-gateway/,
+);
+assert.match(pipeline, /california_angle_required && !written\.californiaAngle/);
+assert.match(pipeline, /if \(error instanceof OffMissionError\) \{[\s\S]*?status: 'rejected'[\s\S]*?continue;/);
+assert.match(pipeline, /const draft = correctDraft\(written, sourceText, source\.name\)/);
+
 // A draft publishes itself only if it passes lib/draft-checks.ts, checked as
 // the model wrote it, and does not repeat a story already published.
 assert.match(pipeline, /const problems = draftProblems\(draft, sourceText\)/);

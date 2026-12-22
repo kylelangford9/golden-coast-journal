@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import {
+  correctAttorneysGeneralCounts,
+  correctDraft,
   draftProblems,
   figuresIn,
   figuresInSource,
@@ -161,6 +163,63 @@ assert.deepEqual(
   [],
   'the source may put a word between the figure and the noun',
 );
+
+assert.deepEqual(
+  unsourcedJurisdictionCounts('The plan lists 300 state initiatives.', 'more than 300 initiatives'),
+  [],
+  'three hundred state initiatives are not three hundred states',
+);
+
+// --- Counts put back in the source's terms --------------------------------
+
+// The three releases of Dec. 21, 2026, in the attorney general's own words.
+const RELEASE = {
+  18: 'Attorney General Rob Bonta led a coalition of 18 attorneys general in submitting a comment letter',
+  20: 'Attorney General Rob Bonta today co-led a coalition of 20 attorneys general in filing an amicus brief',
+  41: 'Attorney General Rob Bonta today joined a bipartisan coalition of 41 attorneys general in filing an amicus brief',
+};
+for (const [source, wrong, right] of [
+  [18, 'Bonta leads 18-state coalition challenging EPA rollback', 'Bonta leads coalition of 18 attorneys general challenging EPA rollback'],
+  [18, 'He led an 18-state coalition.', 'He led a coalition of 18 attorneys general.'],
+  [20, 'Bonta co-leads 20 states defending court order', 'Bonta co-leads 20 attorneys general defending court order'],
+  [41, 'He joined a 41-state bipartisan coalition.', 'He joined a bipartisan coalition of 41 attorneys general.'],
+  [41, 'Bonta joins 41 state attorneys general', 'Bonta joins 41 attorneys general'],
+]) {
+  assert.equal(correctAttorneysGeneralCounts(wrong, RELEASE[source]), right);
+  assert.deepEqual(unsourcedJurisdictionCounts(right, RELEASE[source]), []);
+}
+assert.equal(
+  correctAttorneysGeneralCounts('“Our 18-state coalition will win,” he said.', RELEASE[18]),
+  '“Our 18-state coalition will win,” he said.',
+  'a quotation is never rewritten',
+);
+assert.equal(
+  correctAttorneysGeneralCounts('Bonta joins 25-state coalition', 'a coalition of 25 states'),
+  'Bonta joins 25-state coalition',
+  'a real count of states stands',
+);
+assert.equal(
+  correctAttorneysGeneralCounts('It affects 12 states.', RELEASE[18]),
+  'It affects 12 states.',
+  'a count the source does not explain is left for the checks to hold',
+);
+
+// --- The county in a county headline --------------------------------------
+
+const headline = (title, source) =>
+  correctDraft({ ...clean, title }, '', source).title;
+for (const [source, title, expected] of [
+  ['County of San Diego', 'County appoints Brandy Winterbottom as human resources director', 'San Diego County appoints Brandy Winterbottom as human resources director'],
+  ['County of San Bernardino', 'County Fire issues winter holiday heating guidance', 'San Bernardino County Fire issues winter holiday heating guidance'],
+  ['County of Los Angeles', 'County warns of coastal flooding', 'LA County warns of coastal flooding'],
+  ['County of Orange', 'Evacuation order lifted for canyons near Airport Fire', 'Orange County: Evacuation order lifted for canyons near Airport Fire'],
+  ['Contra Costa County', 'County opens a shelter', 'Contra Costa County opens a shelter'],
+  ['County of San Diego', 'San Diego County opens new Santee animal shelter', 'San Diego County opens new Santee animal shelter'],
+  ['County of Los Angeles', 'LA firefighter charged with kidnapping', 'LA firefighter charged with kidnapping'],
+  ['County of Los Angeles', 'Los Angeles County opens a clinic', 'Los Angeles County opens a clinic'],
+  ['California Attorney General', 'County officials sued over records', 'County officials sued over records'],
+])
+  assert.equal(headline(title, source), expected);
 
 // --- Shape ----------------------------------------------------------------
 

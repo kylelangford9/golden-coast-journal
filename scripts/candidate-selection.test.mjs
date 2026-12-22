@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   candidateScore,
   isPermanentFailure,
+  namesCalifornia,
+  parseDraftReply,
   rankCandidates,
 } from '../lib/candidate-selection.ts';
 
@@ -87,5 +89,37 @@ assert.ok(!isPermanentFailure('Source returned 429'));
 assert.ok(!isPermanentFailure('The operation was aborted due to timeout'));
 assert.ok(!isPermanentFailure('AI Gateway drafting failed with 403'));
 assert.ok(!isPermanentFailure('Feed returned 404'));
+
+// A model that declines an item declines it again; JSON cut short may not be.
+const failure = (reply) => {
+  try {
+    parseDraftReply(reply);
+  } catch (error) {
+    return error.message;
+  }
+};
+assert.ok(
+  isPermanentFailure(failure("I'm sorry, but I can’t help with that.")),
+  'the UN story retried every hour of Dec. 21 is retired after one refusal',
+);
+assert.ok(!isPermanentFailure(failure('{"title":"Cut sho')));
+assert.deepEqual(parseDraftReply(' {"title":"A"}'), { title: 'A' });
+
+// National releases are drafted only if they name California themselves.
+assert.ok(
+  !namesCalifornia(
+    'Space Station Festivities 4 min read Record Heat in California’s Coastal Waters article 1 week ago Highlights 2 min read The crew posed for a holiday portrait.',
+  ),
+  'a headline in NASA’s strip of other stories is not this story',
+);
+assert.ok(!namesCalifornia('Imports of anthracite coal are subject to a 100% tariff.'));
+assert.ok(
+  namesCalifornia(
+    '4 min read Many Shades of Lake Magadi article 1 week ago Snow closed I-80 in the Sierra Nevada.',
+  ),
+);
+assert.ok(
+  namesCalifornia('land in the State of California is taken into trust for the Shingle Springs Band'),
+);
 
 console.log('PASS the newsroom drafts fresh news first and never sticks');

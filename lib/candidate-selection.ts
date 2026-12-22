@@ -83,9 +83,52 @@ export function rankCandidates<C extends RankableCandidate>(
  * page refused the Journal's reader, or no longer exists. NOAA's item pages
  * answer the Journal with 403, and one such item at the top of the queue
  * blocked drafting for seven hours in a row, because a failed candidate went
- * back into the queue with its score untouched. A timeout, a 5xx or a model
- * error may clear, so those are tried again.
+ * back into the queue with its score untouched. A model that declines an item
+ * declines it again: one UN story was retried every hour of Dec. 21, 2026. A
+ * timeout, a 5xx or a model error may clear, so those are tried again.
  */
 export function isPermanentFailure(message: string) {
-  return /\bSource returned (401|403|404|410|451)\b/.test(message);
+  return (
+    /\bSource returned (401|403|404|410|451)\b/.test(message) ||
+    message.startsWith(MODEL_DECLINED)
+  );
+}
+
+export const MODEL_DECLINED = 'The model declined this item';
+
+/**
+ * The model's reply as an object. Prose where JSON was asked for ("I'm sorry,
+ * but...") is a refusal, which is told apart from JSON cut short, because only
+ * the second is worth another try.
+ */
+export function parseDraftReply(text: string): unknown {
+  const reply = text.trim();
+  if (!reply.startsWith('{'))
+    throw new Error(`${MODEL_DECLINED}: ${reply.slice(0, 120)}`);
+  return JSON.parse(reply);
+}
+
+/**
+ * California by name, and the places and institutions a national release
+ * names without saying the state.
+ */
+const CALIFORNIA =
+  /\b(?:Californians?|California|Calif\.|Jet Propulsion Laboratory|JPL|Caltech|Armstrong Flight Research Center|NASA Armstrong|Ames Research Center|NASA Ames|Vandenberg|Edwards Air Force Base|Los Angeles|San Diego|San Francisco|San Jose|Silicon Valley|Sacramento|Oakland|Fresno|Bakersfield|Pasadena|Long Beach|Anaheim|San Bernardino|Santa Barbara|Mojave|Sierra Nevada|Lake Tahoe|Yosemite|Big Sur|Central Valley)\b/;
+
+/**
+ * NASA's pages carry a strip of other stories ("4 min read Record Heat in
+ * California's Coastal Waters article 1 week ago"). In December 2026 that one
+ * headline put California on every page the agency published.
+ */
+const OTHER_STORIES =
+  /\d+ min read .{1,200}? article \d+ (?:minute|hour|day|week|month|year)s? ago/g;
+
+/**
+ * Whether a national or world release touches California at all. The first of
+ * two tests for a source marked `california_angle_required`, and the cheap
+ * one: a page that never names the state costs no model call. A page that does
+ * may still only mention it, and the model judges that (`californiaAngle`).
+ */
+export function namesCalifornia(text: string) {
+  return CALIFORNIA.test(text.replace(OTHER_STORIES, ' '));
 }

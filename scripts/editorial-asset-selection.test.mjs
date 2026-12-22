@@ -234,6 +234,27 @@ assert.notEqual(
   'a named astronaut candidate is not a generic picture for any NASA story',
 );
 
+// --- When the model says no picture fits, nothing overrules it ------------
+
+const giftDrive = [
+  ...REGISTRY,
+  {
+    id: 'ca-sd-shop-with-a-cop-target-2026',
+    section: 'California',
+    keywords: ['shop with a cop', 'san diego county', 'sheriff', 'holiday', 'target', 'third graders'],
+    priority: 90,
+    is_section_default: false,
+    is_global_default: false,
+  },
+];
+for (let i = 0; i < 24; i += 1)
+  assert.ok(
+    genericCalifornia.has(
+      pickEditorialAsset(giftDrive, { section: 'California', rotationKey: `story-${i}` }).id,
+    ),
+    'the placeholder is a generic picture; keywords put Shop With a Cop on the Ring and Run story',
+  );
+
 // --- The generic pools hold no pictures of identifiable people -----------
 
 for (const id of [

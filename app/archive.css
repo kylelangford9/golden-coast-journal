@@ -1,0 +1,231 @@
+/* Search and desk archives, certified election results, and the other pieces
+   added with them. Imported ahead of globals.css so its phone rules apply. */
+
+.pager {
+  display: flex;
+  max-width: 900px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 26px 0;
+  font-size: 13px;
+}
+.pager a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 1px solid var(--ink);
+  font-weight: 700;
+}
+.pager a:hover,
+.pager a:focus-visible {
+  background: var(--ink);
+  color: white;
+}
+.section-archive {
+  padding-bottom: 60px;
+}
+
+/* The sign-up card is much taller than the picture beside it, so it takes the
+   right column whole instead of dropping below and leaving the right empty. */
+@media (min-width: 901px) {
+  .newsletter-band-inner:has(> figure) > :nth-child(-n + 2) {
+    grid-column: 1;
+  }
+  .newsletter-band-inner:has(> figure) > :first-child {
+    align-self: end;
+  }
+  .newsletter-band-inner:has(> figure) > figure {
+    align-self: start;
+  }
+  .newsletter-band-inner:has(> figure) > form {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+  .newsletter-band-inner:has(> figure) {
+    row-gap: 24px;
+  }
+}
+
+.home-near-me {
+  padding-top: 14px;
+}
+
+.people-more {
+  display: block;
+  min-height: 48px;
+  margin: 28px auto 0;
+  padding: 0 24px;
+  border: 1px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+.people-more:hover,
+.people-more:focus-visible {
+  background: var(--ink);
+  color: white;
+}
+
+.result-table {
+  margin: 22px 0 56px;
+  padding: 0;
+  border-top: 1px solid var(--ink);
+  list-style: none;
+}
+.result-table li {
+  border-bottom: 1px solid var(--line);
+}
+.result-table a {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.9fr) minmax(0, 1.6fr) 140px 90px;
+  align-items: baseline;
+  gap: 6px 20px;
+  padding: 14px 6px;
+}
+.result-table a:hover,
+.result-table a:focus-visible {
+  background: #f0eadf;
+}
+.result-table span,
+.result-table small {
+  color: #55534c;
+  font-size: 13px;
+}
+.result-table strong {
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.result-table b {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.result-table small.result-passed,
+.result-badge.result-passed {
+  color: #14532d;
+  font-weight: 800;
+}
+.result-table small.result-failed,
+.result-badge.result-failed {
+  color: #7a1f12;
+  font-weight: 800;
+}
+.result-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border: 1px solid currentColor;
+  font-size: 12px;
+  font-style: normal;
+}
+.proposition-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 10px 0 14px;
+  font-family: var(--font-sans), Arial, sans-serif;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.candidate-votes {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.candidate-votes b {
+  display: block;
+  font-size: 19px;
+}
+.candidate-name-list li:not(.candidate-won) strong {
+  font-weight: 500;
+}
+.candidate-name-list .result-badge {
+  margin-top: 6px;
+}
+
+.election-over {
+  margin: 0 0 28px;
+  padding: 16px 18px;
+  border-left: 4px solid var(--rust);
+  background: #f4f0e7;
+}
+.article-body .election-over p {
+  margin: 0;
+  font-size: 17px;
+}
+.election-over a {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.person-earlier,
+.deadline-passed {
+  margin-top: 26px;
+  border-top: 1px solid var(--ink);
+}
+.person-earlier summary,
+.deadline-passed summary {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+.person-earlier summary::before,
+.deadline-passed summary::before {
+  width: 1.2em;
+  content: '+';
+}
+.person-earlier[open] summary::before,
+.deadline-passed[open] summary::before {
+  content: '\2212';
+}
+.person-earlier ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.person-earlier li {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+.person-earlier li a:hover {
+  text-decoration: underline;
+}
+.person-earlier time {
+  color: #55534c;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .result-table a {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .result-table span {
+    grid-column: 1 / -1;
+  }
+  .result-table strong {
+    grid-column: 1;
+  }
+  .result-table small {
+    grid-row: 3;
+    grid-column: 1;
+  }
+  .person-earlier li {
+    flex-direction: column;
+    gap: 3px;
+  }
+}

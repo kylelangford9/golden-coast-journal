@@ -72,11 +72,11 @@ function describe(district: number, race: MatchupRace | undefined) {
     .filter((person): person is Person => Boolean(person))
     .map(
       (person) =>
-        `${person.name}, ${person.party || 'no party listed'}${person.isIncumbent ? ', incumbent' : ''}`,
+        `${person.name}, ${person.party || 'no party listed'}${person.isIncumbent ? ', incumbent' : ''}${person.isWinner ? ', won' : ''}`,
     );
   const standing =
     race.calledAt && race.winnerParty
-      ? `called for the ${race.winnerParty}`
+      ? `won by a ${race.winnerParty}`
       : race.incumbentParty
         ? `${adjective(race.incumbentParty)} seat`
         : null;
@@ -85,7 +85,15 @@ function describe(district: number, race: MatchupRace | undefined) {
   }`;
 }
 
-function Side({ person, faded }: { person: Person | undefined; faded: boolean }) {
+function Side({
+  person,
+  faded,
+  settled,
+}: {
+  person: Person | undefined;
+  faded: boolean;
+  settled: boolean;
+}) {
   const tone =
     person?.party === 'Democrat'
       ? styles.isD
@@ -105,7 +113,11 @@ function Side({ person, faded }: { person: Person | undefined; faded: boolean })
               )}
             </span>
             <span className={styles.name}>{surname(person.name)}</span>
-            {person.isIncumbent ? <span className={styles.flag}>holds</span> : null}
+            {person.isWinner ? (
+              <span className={`${styles.flag} ${styles.won}`}>won</span>
+            ) : person.isIncumbent && !settled ? (
+              <span className={styles.flag}>holds</span>
+            ) : null}
           </>
         ) : null}
       </div>
@@ -199,7 +211,7 @@ export function RaceMatchups({ races }: { races: MatchupRace[] }) {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusInside(false);
       }}
     >
-      <Side person={left} faded={faded} />
+      <Side person={left} faded={faded} settled={Boolean(race?.calledAt)} />
       <div className={styles.middle}>
         <DistrictMap lit={shown} seats={seats} onPick={pick} />
         <div className={styles.seat}>
@@ -213,7 +225,6 @@ export function RaceMatchups({ races }: { races: MatchupRace[] }) {
           </button>
           <span className={`${styles.seatLabel}${faded ? ' ' + styles.isFaded : ''}`}>
             {shown == null ? 'CA' : `CA-${shown}`}
-            {race?.calledAt ? <i className={styles.called}>called</i> : null}
           </span>
           <button
             type="button"
@@ -226,7 +237,7 @@ export function RaceMatchups({ races }: { races: MatchupRace[] }) {
         </div>
         <output className={styles.srOnly}>{announcement}</output>
       </div>
-      <Side person={right} faded={faded} />
+      <Side person={right} faded={faded} settled={Boolean(race?.calledAt)} />
     </div>
   );
 }

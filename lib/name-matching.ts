@@ -705,6 +705,64 @@ function inTheirPlace(row: NameCandidate, lower: string) {
   );
 }
 
+/**
+ * What matching needs to know about one person, worked out once.
+ *
+ * The people pages run this matcher over the whole archive. Spelling out every
+ * name again for every story took most of a minute and held up every other
+ * page on the server while it ran.
+ */
+type Spelling = { word: string; key: string };
+type Profile = {
+  forms: Spelling[];
+  surnames: string[];
+  isOutsider: (token: string) => boolean;
+};
+const profiles = new WeakMap<NameCandidate, Profile>();
+
+const WORD_RUN = /[\p{L}\p{N}]+/gu;
+
+/**
+ * The longest unbroken word in a name. A name only counts as whole words, so a
+ * story that does not contain this word cannot contain the name.
+ */
+const longestRun = (name: string) =>
+  (name.match(WORD_RUN) || ['']).reduce((a, b) => (b.length > a.length ? b : a));
+
+function profileOf(row: NameCandidate): Profile {
+  let profile = profiles.get(row);
+  if (!profile) {
+    profile = {
+      forms: fullForms(row).map((form) => {
+        const word = needle(form);
+        return { word, key: longestRun(word) };
+      }),
+      surnames: surnamesOf(row),
+      isOutsider: outsiderTest(row.name, row.aliases || []),
+    };
+    profiles.set(row, profile);
+  }
+  return profile;
+}
+
+/** Who carries each surname, for one register. */
+const registers = new WeakMap<object, Map<string, NameCandidate[]>>();
+
+function carriersOf<T extends NameCandidate>(rows: T[]): Map<string, T[]> {
+  let carriers = registers.get(rows) as Map<string, T[]> | undefined;
+  if (!carriers) {
+    carriers = new Map();
+    for (const row of rows)
+      for (const surname of profileOf(row).surnames) {
+        const group = carriers.get(surname);
+        if (group) group.push(row);
+        else carriers.set(surname, [row]);
+      }
+    registers.set(rows, carriers);
+  }
+  return carriers;
+}
+
 export type Span = { start: number; end: number };
 
 export type Mention<T> = {
@@ -766,15 +824,18 @@ export function matchPeople<T extends NameCandidate>(
   const original = normalizePunctuation(` ${text} `);
   const lower = foldAccents(original.toLowerCase());
   const bills = billAuthorSpans(original);
+  const words = new Set(lower.match(WORD_RUN));
 
   // One mention per person, however many of their names the story uses.
   const hits: Mention<T>[] = [];
   const found = new Map<T, Mention<T>>();
   for (const row of rows) {
-    const spans = fullForms(row).flatMap((form) =>
-      [...wholeWordOffsets(lower, form)]
-        .map((at) => ({ start: at, end: at + needle(form).length }))
-        .filter((span) => !hyphenatedWith(original, span.start, span.end)),
+    const spans = profileOf(row).forms.flatMap(({ word, key }) =>
+      key && !words.has(key)
+        ? []
+        : [...wholeWordOffsets(lower, word)]
+            .map((at) => ({ start: at, end: at + word.length }))
+            .filter((span) => !hyphenatedWith(original, span.start, span.end)),
     );
     if (!spans.length) continue;
     const hit = {
@@ -787,22 +848,15 @@ export function matchPeople<T extends NameCandidate>(
     found.set(row, hit);
   }
 
-  const carriers = new Map<string, T[]>();
-  for (const row of rows)
-    for (const surname of surnamesOf(row)) {
-      const group = carriers.get(surname);
-      if (group) group.push(row);
-      else carriers.set(surname, [row]);
-    }
-
+  const carriers = carriersOf(rows);
   for (const [surname, group] of carriers) {
     if (surname.length <= 3) continue;
+    const key = longestRun(surname);
+    if (key && !words.has(key)) continue;
     const offsets = [...wholeWordOffsets(lower, surname)];
     if (!offsets.length) continue;
     const usedAsWord = offsets.some((at) => !startsCapital(original.slice(at)));
-    const outsiders = group.map((row) =>
-      outsiderTest(row.name, row.aliases || []),
-    );
+    const outsiders = group.map((row) => profileOf(row).isOutsider);
     const titled = new Map<T, number[]>();
     const against = new Set<T>();
     const plain: number[] = [];

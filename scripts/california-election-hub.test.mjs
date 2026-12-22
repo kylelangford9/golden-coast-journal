@@ -18,19 +18,18 @@ const [page, hub, pollData, homepage, header, footer, sitemap, newsletter] =
   ]);
 
 assert.match(page, /canonical: '\/california-election-2026'/);
-assert.match(page, /California Election 2026 Voter Guide/);
+assert.match(page, /California Election 2026 Results/);
 assert.match(page, /CollectionPage/);
-assert.match(page, /EventScheduled/);
-assert.match(page, /do not endorse a candidate or a vote/);
-assert.match(page, /Journal does not receive the address/);
+assert.doesNotMatch(page, /EventScheduled/, 'the election is over');
+assert.match(page, /electionResultSources\.certification/);
+assert.match(page, /did not project or call any race/);
 assert.match(page, /NewsletterForm placement="election-hub"/);
-assert.match(page, /ReaderPulse pollId="election-help-priority-2026"/);
+assert.match(page, /ReaderPulse pollId="coverage-priority-2026-09"/);
 
 for (const destination of [
   '/california-candidates-2026',
   '/california-propositions-2026',
   '/california-deadlines',
-  'californiavoters.live/',
   'voterguide.sos.ca.gov/',
   'voterstatus.sos.ca.gov/',
 ]) {
@@ -41,7 +40,6 @@ for (const eventName of [
   'election_hub_opened',
   'election_hub_path_selected',
   'election_hub_official_source_opened',
-  'election_hub_ballot_tool_selected',
 ]) {
   assert.ok(hub.includes(eventName), `missing metric ${eventName}`);
 }
@@ -53,7 +51,9 @@ assert.doesNotMatch(
 assert.match(hub, /window\.sessionStorage/);
 assert.match(pollData, /election-help-priority-2026/);
 assert.match(homepage, /ElectionHubLink placement="homepage"/);
-assert.match(header, /2026 Election/);
+assert.match(header, /Election Results/);
+// The domain stopped resolving, so nothing on the site may send a reader there.
+assert.doesNotMatch(hub, /californiavoters\.live/);
 assert.match(footer, /href="\/california-election-2026"/);
 assert.match(sitemap, /'\/california-election-2026'/);
 assert.match(newsletter, /'election-hub'/);

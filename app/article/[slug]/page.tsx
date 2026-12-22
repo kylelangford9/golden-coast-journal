@@ -13,11 +13,7 @@ import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { NewsletterForm } from '@/components/newsletter-form';
 import { ArticleShare } from '@/components/article-share';
-import { ElectionCalendarDownload } from '@/components/election-calendar-download';
 import { DeadlineHubLink } from '@/components/deadline-hub-link';
-import { PropositionGuideLink } from '@/components/proposition-guide-link';
-import { CandidateGuideLink } from '@/components/candidate-guide-link';
-import { ReaderPulse } from '@/components/reader-pulse';
 import {
   effectiveArticleUpdatedAt,
   formatArticleDateTime,
@@ -35,6 +31,13 @@ import {
 } from '@/lib/editorial-voice';
 
 type ArticlePageProps = { params: Promise<{ slug: string }> };
+
+/** Voting guides whose dates have all passed; each opens with a note saying so. */
+const preElectionGuides = new Set([
+  'california-2026-general-election-deadlines',
+  'track-california-mail-ballot-2026-fix-problems',
+  'california-voter-guide-2026-mailing-state-county',
+]);
 
 export async function generateMetadata({
   params,
@@ -136,11 +139,8 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   const isKyleLangford = article.author === KYLE_LANGFORD_AUTHOR.name;
   const articleImageUrl = new URL(article.imageUrl, origin).toString();
   const supportsDeadlineTracker = [
-    'california-2026-general-election-deadlines',
     'california-tax-extension-deadline-2026-october-15',
-    'track-california-mail-ballot-2026-fix-problems',
     'california-minimum-wage-2027-rate-exempt-salary',
-    'california-voter-guide-2026-mailing-state-county',
   ].includes(article.slug);
   const newsArticleJson = JSON.stringify({
     '@context': 'https://schema.org',
@@ -253,7 +253,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
             src={approvedImage.url}
             alt={approvedImage.alt}
             fill
-            priority
+            preload
             sizes="(max-width: 1480px) 100vw, 1420px"
           />
           <figcaption>
@@ -278,6 +278,18 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
             </ul>
           </aside>
           <div className="article-body">
+            {preElectionGuides.has(article.slug) && (
+              <aside className="election-over">
+                <p>
+                  This guide was written before the November 3, 2026 election,
+                  which is over.{' '}
+                  <Link href="/california-election-2026">
+                    See the certified results
+                  </Link>
+                  .
+                </p>
+              </aside>
+            )}
             {article.body.map((paragraph, index) => (
               <MentionParagraph
                 key={index}
@@ -287,48 +299,8 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
             ))}
             <PersonCards people={linkedPeople} />
             <PersonCardTracker articleSlug={article.slug} />
-            {article.slug === 'california-2026-general-election-deadlines' && (
-              <ElectionCalendarDownload />
-            )}
             {supportsDeadlineTracker && (
               <DeadlineHubLink articleSlug={article.slug} />
-            )}
-            {article.slug === 'california-2026-general-election-deadlines' && (
-              <section className="proposition-hub-callout">
-                <div>
-                  <p className="eyebrow">Next step</p>
-                  <h2>Review all 14 statewide propositions.</h2>
-                  <p>
-                    Search by number or issue, compare what yes and no mean and
-                    mark each measure reviewed without sending your list
-                    anywhere.
-                  </p>
-                </div>
-                <PropositionGuideLink placement="article" />
-              </section>
-            )}
-            {article.slug ===
-              'california-voter-guide-2026-mailing-state-county' && (
-              <>
-                <section className="proposition-hub-callout">
-                  <div>
-                    <p className="eyebrow">Review the guide</p>
-                    <h2>Separate the statewide and local ballot.</h2>
-                    <p>
-                      Start with the statewide propositions and candidates; use
-                      the official county guide for local races and measures.
-                    </p>
-                  </div>
-                  <div className="article-election-actions">
-                    <PropositionGuideLink placement="article" />
-                    <CandidateGuideLink placement="article" />
-                  </div>
-                </section>
-                <ReaderPulse
-                  pollId="voter-guide-help-priority-2026"
-                  compact
-                />
-              </>
             )}
             {corrections.length ? (
               // The standards page promises the date and substance of every

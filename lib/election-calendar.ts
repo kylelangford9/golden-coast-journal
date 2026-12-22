@@ -1,5 +1,5 @@
 export const electionCalendarSource =
-  'https://www.sos.ca.gov/elections/upcoming-elections/general-election-november-3-2026/key-dates-deadlines';
+  'https://www.sos.ca.gov/elections/prior-elections/statewide-election-results/general-election-november-3-2026/key-dates-deadlines';
 
 export const electionCalendarEvents = [
   {

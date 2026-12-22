@@ -1,4 +1,9 @@
-export type DeadlineCategory = 'Elections' | 'Taxes' | 'Workplace';
+export type DeadlineCategory =
+  | 'Elections'
+  | 'Taxes'
+  | 'Workplace'
+  | 'Health'
+  | 'Education';
 
 export type CaliforniaDeadline = {
   id: string;
@@ -15,12 +20,12 @@ export type CaliforniaDeadline = {
 
 const electionDatesSource = {
   name: 'California Secretary of State: Key Dates and Deadlines',
-  url: 'https://www.sos.ca.gov/elections/upcoming-elections/general-election-november-3-2026/key-dates-deadlines',
+  url: 'https://www.sos.ca.gov/elections/prior-elections/statewide-election-results/general-election-november-3-2026/key-dates-deadlines',
 };
 
 const electionOverviewSource = {
   name: 'California Secretary of State: General Election',
-  url: 'https://www.sos.ca.gov/elections/upcoming-elections/general-election-november-3-2026',
+  url: 'https://www.sos.ca.gov/elections/prior-elections/statewide-election-results/general-election-november-3-2026',
 };
 
 export const californiaDeadlines: CaliforniaDeadline[] = [
@@ -237,6 +242,23 @@ export const californiaDeadlines: CaliforniaDeadline[] = [
     journalHref: '/article/california-2026-general-election-deadlines',
   },
   {
+    id: 'covered-california-january-coverage-2027',
+    date: '2026-12-31',
+    category: 'Health',
+    kind: 'Deadline',
+    title: 'Covered California: sign up for coverage from January 1',
+    summary:
+      'December 31 is the last day to enroll in a Covered California health plan that starts January 1. People who enroll in January start coverage on February 1.',
+    action:
+      'Compare plans, enroll and pay the first bill; coverage depends on that payment.',
+    sources: [
+      {
+        name: 'Covered California: Open Enrollment',
+        url: 'https://www.coveredca.com/enrollment/open-enrollment',
+      },
+    ],
+  },
+  {
     id: 'minimum-wage-2027',
     date: '2027-01-01',
     category: 'Workplace',
@@ -275,7 +297,98 @@ export const californiaDeadlines: CaliforniaDeadline[] = [
       },
     ],
   },
+  {
+    id: 'covered-california-enrollment-ends-2027',
+    date: '2027-01-31',
+    category: 'Health',
+    kind: 'Deadline',
+    title: 'Covered California open enrollment ends',
+    summary:
+      'January 31 is the last day of open enrollment for 2027 plans, whether you are enrolling for the first time, renewing or changing plans.',
+    action:
+      'Enroll or switch by January 31. After that, a new plan generally needs a qualifying life event.',
+    sources: [
+      {
+        name: 'Covered California: Open Enrollment',
+        url: 'https://www.coveredca.com/enrollment/open-enrollment',
+      },
+    ],
+  },
+  {
+    id: 'cal-grant-application-2027',
+    date: '2027-03-02',
+    category: 'Education',
+    kind: 'Deadline',
+    title: 'Cal Grant priority application',
+    summary:
+      'March 2 is the priority deadline to submit the FAFSA or the California Dream Act Application for a Cal Grant. Students planning to attend a California community college have until September 2.',
+    action:
+      'Submit the FAFSA or CADAA by March 2; no separate Cal Grant application is required.',
+    sources: [
+      {
+        name: 'California Student Aid Commission: Cal Grants',
+        url: 'https://www.csac.ca.gov/cal-grants',
+      },
+    ],
+  },
+  {
+    id: 'property-tax-second-installment-2027',
+    date: '2027-04-10',
+    category: 'Taxes',
+    kind: 'Deadline',
+    title: 'Second property-tax installment',
+    summary:
+      'An unpaid second installment on the secured property-tax roll becomes delinquent at 5 p.m. or the close of business on April 10, whichever is later. April 10 falls on a Saturday in 2027.',
+    action:
+      'Pay before the weekend or check the date printed on your county tax bill.',
+    sources: [
+      {
+        name: 'California BOE: Property tax calendar',
+        url: 'https://www.boe.ca.gov/proptaxes/calendar.htm',
+      },
+    ],
+  },
+  {
+    id: 'federal-income-tax-2027',
+    date: '2027-04-15',
+    category: 'Taxes',
+    kind: 'Deadline',
+    title: '2026 federal income-tax returns',
+    summary:
+      'Calendar-year filers owe their federal individual return on the 15th day of the fourth month after the year ends, which is Thursday, April 15, 2027.',
+    action:
+      'File or request an extension by April 15; an extension to file does not extend the time to pay.',
+    sources: [
+      {
+        name: 'IRS: When to file',
+        url: 'https://www.irs.gov/filing/individuals/when-to-file',
+      },
+    ],
+  },
 ];
+
+/**
+ * The dates still ahead, soonest first, and the ones behind, latest first. A
+ * range counts as ahead until its last day is over.
+ */
+export function splitDeadlines(deadlines: CaliforniaDeadline[], today: string) {
+  const over = (deadline: CaliforniaDeadline) =>
+    (deadline.endDate || deadline.date) < today;
+  return {
+    upcoming: deadlines.filter((deadline) => !over(deadline)),
+    passed: deadlines.filter(over).reverse(),
+  };
+}
+
+/** Today's date in California, as YYYY-MM-DD. */
+export function pacificDate(now = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone: 'America/Los_Angeles',
+  }).format(now);
+}
 
 function escapeIcs(value: string) {
   return value
@@ -299,11 +412,13 @@ function foldIcsLine(line: string) {
   return parts.join('\r\n');
 }
 
-export function buildCaliforniaDeadlineCalendar() {
-  const events = californiaDeadlines.flatMap((deadline) => [
+/** A calendar of the dates still ahead; nobody wants past ones added. */
+export function buildCaliforniaDeadlineCalendar(today = pacificDate()) {
+  const { upcoming } = splitDeadlines(californiaDeadlines, today);
+  const events = upcoming.flatMap((deadline) => [
     'BEGIN:VEVENT',
     `UID:gcj-california-deadline-${deadline.id}@goldencoastjournal.com`,
-    'DTSTAMP:20260914T144500Z',
+    'DTSTAMP:20261222T200000Z',
     `DTSTART;VALUE=DATE:${compactDate(deadline.date)}`,
     `DTEND;VALUE=DATE:${compactDate(deadline.endDate || deadline.date, true)}`,
     `SUMMARY:${escapeIcs(deadline.title)}`,

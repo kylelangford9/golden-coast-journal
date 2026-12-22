@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { sections } from '@/lib/content';
 import { TrackedNetworkLink } from '@/components/tracked-network-link';
 
 export function SiteFooter() {
@@ -29,10 +30,10 @@ export function SiteFooter() {
         <nav aria-label="About the Journal">
           <strong>Journal</strong>
           <Link href="/live">California live desk</Link>
-          <Link href="/california-election-2026">2026 election guide</Link>
-          <Link href="/california-candidates-2026">2026 candidate guide</Link>
+          <Link href="/california-election-2026">2026 election results</Link>
+          <Link href="/california-candidates-2026">2026 statewide winners</Link>
           <Link href="/california-propositions-2026">
-            2026 proposition guide
+            2026 proposition results
           </Link>
           <Link href="/california-deadlines">California deadlines</Link>
           <Link href="/briefing">Briefing preview</Link>
@@ -44,9 +45,12 @@ export function SiteFooter() {
         </nav>
         <nav aria-label="Explore sections">
           <strong>Explore</strong>
-          <Link href="/section/california">California</Link>
-          <Link href="/section/business">Business</Link>
-          <Link href="/section/technology">Technology</Link>
+          {sections.map((section) => (
+            <Link key={section} href={`/section/${section.toLowerCase()}`}>
+              {section}
+            </Link>
+          ))}
+          <Link href="/people">People</Link>
         </nav>
         <nav aria-label="Explore the project network">
           <strong>Project network</strong>
@@ -89,7 +93,14 @@ export function SiteFooter() {
         </span>
       </div>
       <div className="shell footer-bottom">
-        <span>© 2026 The Golden Coast Journal</span>
+        <span>
+          ©{' '}
+          {new Intl.DateTimeFormat('en-US', {
+            year: 'numeric',
+            timeZone: 'America/Los_Angeles',
+          }).format(new Date())}{' '}
+          The Golden Coast Journal
+        </span>
         <span>A Kyle Langford project · Editorially independent.</span>
       </div>
     </footer>

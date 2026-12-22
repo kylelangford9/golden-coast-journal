@@ -11,25 +11,29 @@ export function decodeHtmlEntities(value: string) {
     .replace(/&nbsp;/g, ' ');
 }
 
+/** Short forms whose full stop does not end a sentence. */
+const ABBREVIATION =
+  /(?:^|[\s(“"‘])(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|Mr|Mrs|Ms|Dr|Gov|Lt|Sen|Rep|Assemb|Atty|Sgt|Capt|Cmdr|Gen|Col|St|Ave|Blvd|Jr|Sr|No|Nos|vs|Inc|Co|Corp|Dept|approx|[A-Z]|(?:[A-Za-z]\.)+[A-Za-z])$/;
+
+/** Where each sentence of a paragraph begins, the first included. */
+function sentenceStarts(part: string) {
+  const starts = [0];
+  for (const stop of part.matchAll(/([.?!;])[”"’)]*\s+/g)) {
+    if (stop[1] === '.' && ABBREVIATION.test(part.slice(0, stop.index)))
+      continue;
+    starts.push(stop.index + stop[0].length);
+  }
+  return starts;
+}
+
 /**
  * The sentence around a mention, trimmed to something a list can show, with
  * the mention's position inside it.
  */
 export function excerptAround(part: string, start: number, end: number) {
-  const before = part.slice(0, start);
-  // A stop that is not there means the sentence starts the paragraph; adding
-  // the stop's width to -1 would cut its first letter off.
-  const sentenceStart = Math.max(
-    0,
-    ...['. ', '? ', '! ', '; ']
-      .map((stop) => before.lastIndexOf(stop))
-      .filter((at) => at !== -1)
-      .map((at) => at + 2),
-  );
-  const stops = ['. ', '? ', '! ', '; ']
-    .map((stop) => part.indexOf(stop, end))
-    .filter((at) => at !== -1);
-  const sentenceEnd = stops.length ? Math.min(...stops) + 1 : part.length;
+  const starts = sentenceStarts(part);
+  const sentenceStart = starts.findLast((at) => at <= start) ?? 0;
+  const sentenceEnd = starts.find((at) => at >= end) ?? part.length;
   let from = sentenceStart;
   let to = sentenceEnd;
   const MAX = 260;

@@ -3,24 +3,19 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  CheckCircle2,
-  Circle,
   ExternalLink,
-  RotateCcw,
   Search,
 } from 'lucide-react';
 import { track } from '@vercel/analytics/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Progress } from '@/components/ui/progress';
 import {
   candidateCategories,
   type CaliforniaCandidateOffice,
   type CandidateCategory,
 } from '@/lib/california-candidates';
+import { candidateResults } from '@/lib/election-results-2026';
 import { trackPortfolioGrowth } from '@/lib/growth-client';
-
-const storageKey = 'gcj_california_candidate_offices_2026_reviewed';
 
 function record(
   eventName: string,
@@ -54,30 +49,10 @@ export function CandidateGuide({
 }) {
   const [category, setCategory] = useState<'All' | CandidateCategory>('All');
   const [query, setQuery] = useState('');
-  const [reviewed, setReviewed] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     recordOnce('candidate_guide_opened', 'Candidate Guide Opened');
-    queueMicrotask(() => {
-      try {
-        const stored = JSON.parse(
-          window.localStorage.getItem(storageKey) || '[]',
-        );
-        if (!Array.isArray(stored)) return;
-        const allowed = new Set(offices.map((office) => office.id));
-        setReviewed(
-          new Set(
-            stored.filter(
-              (value): value is string =>
-                typeof value === 'string' && allowed.has(value),
-            ),
-          ),
-        );
-      } catch {
-        // The checklist starts empty when stored state cannot be read.
-      }
-    });
-  }, [offices]);
+  }, []);
 
   const visible = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -127,35 +102,6 @@ export function CandidateGuide({
     );
   }
 
-  function toggleReviewed(officeId: string) {
-    setReviewed((current) => {
-      const next = new Set(current);
-      const action = next.has(officeId) ? 'removed' : 'added';
-      if (action === 'removed') next.delete(officeId);
-      else next.add(officeId);
-      try {
-        window.localStorage.setItem(storageKey, JSON.stringify([...next]));
-      } catch {
-        // The checklist remains usable for the current page visit.
-      }
-      record('candidate_office_reviewed', 'Candidate Office Reviewed', {
-        action,
-        reviewed_count: next.size,
-      });
-      return next;
-    });
-  }
-
-  function clearReviewed() {
-    setReviewed(new Set());
-    try {
-      window.localStorage.removeItem(storageKey);
-    } catch {
-      // The current page state is already clear.
-    }
-    record('candidate_checklist_cleared', 'Candidate Checklist Cleared');
-  }
-
   function recordOfficialSource(officeId: string) {
     record(
       'candidate_official_source_opened',
@@ -169,27 +115,6 @@ export function CandidateGuide({
       className="candidate-guide"
       aria-labelledby="candidate-guide-title"
     >
-      <div className="candidate-guide-status">
-        <div>
-          <p className="eyebrow">Your office checklist</p>
-          <strong>
-            {reviewed.size} of {offices.length} offices reviewed
-          </strong>
-          <p>
-            Saved only in this browser; the Journal does not receive your list.
-          </p>
-        </div>
-        <Progress
-          value={(reviewed.size / offices.length) * 100}
-          aria-label={`${reviewed.size} of ${offices.length} candidate offices reviewed`}
-        />
-        {reviewed.size > 0 && (
-          <Button type="button" variant="outline" onClick={clearReviewed}>
-            <RotateCcw aria-hidden="true" /> Clear
-          </Button>
-        )}
-      </div>
-
       <div className="candidate-guide-controls">
         <label htmlFor="candidate-search">
           <span className="visually-hidden">Search candidates and offices</span>
@@ -226,34 +151,18 @@ export function CandidateGuide({
       <div className="candidate-guide-results">
         <div>
           <h2 id="candidate-guide-title">
-            Candidates in California’s statewide voter guide
+            Statewide results, office by office
           </h2>
           <p aria-live="polite">
             Showing {visibleCandidates} candidates across {visible.length}{' '}
             {visible.length === 1 ? 'office' : 'offices'}.
           </p>
         </div>
-        <a
-          className="candidate-ballot-tool"
-          href="https://californiavoters.live/?utm_source=golden_coast_journal&utm_medium=referral&utm_campaign=california_candidates_2026&utm_content=personalized_ballot"
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() =>
-            record(
-              'candidate_ballot_tool_selected',
-              'Candidate Ballot Tool Selected',
-              { destination: 'california_voters' },
-            )
-          }
-        >
-          Find my district ballot <ExternalLink aria-hidden="true" />
-        </a>
       </div>
 
       {visible.length ? (
         <div className="candidate-office-list">
           {visible.map(({ office, candidates }) => {
-            const isReviewed = reviewed.has(office.id);
             return (
               <article
                 id={office.id}
@@ -268,45 +177,38 @@ export function CandidateGuide({
                     <h3>{office.name}</h3>
                     <p>{office.responsibility}</p>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    aria-pressed={isReviewed}
-                    onClick={() => toggleReviewed(office.id)}
-                  >
-                    {isReviewed ? (
-                      <CheckCircle2 aria-hidden="true" />
-                    ) : (
-                      <Circle aria-hidden="true" />
-                    )}
-                    {isReviewed ? 'Reviewed' : 'Mark reviewed'}
-                  </Button>
                 </div>
                 <ul className="candidate-name-list">
-                  {candidates.map((candidate) => (
-                    <li key={`${office.id}-${candidate.name}`}>
-                      <div>
-                        <strong>{candidate.name}</strong>
-                        <span>
-                          {candidate.district
-                            ? `District ${candidate.district}; `
-                            : ''}
-                          {candidate.party}
-                        </span>
-                      </div>
-                      <span
-                        className={
-                          candidate.statementAvailable
-                            ? 'statement-available'
-                            : 'statement-unavailable'
-                        }
+                  {candidates.map((candidate) => {
+                    const result = candidateResults[candidate.name];
+                    return (
+                      <li
+                        key={`${office.id}-${candidate.name}`}
+                        className={result.won ? 'candidate-won' : undefined}
                       >
-                        {candidate.statementAvailable
-                          ? 'Statement published'
-                          : 'No statement published'}
-                      </span>
-                    </li>
-                  ))}
+                        <div>
+                          <strong>{candidate.name}</strong>
+                          <span>
+                            {candidate.district
+                              ? `District ${candidate.district}; `
+                              : ''}
+                            {candidate.party}
+                          </span>
+                          {result.won ? (
+                            <em className="result-badge result-passed">
+                              Elected
+                            </em>
+                          ) : null}
+                        </div>
+                        <div className="candidate-votes">
+                          <b>{result.percent.toFixed(1)}%</b>
+                          <span>
+                            {result.votes.toLocaleString('en-US')} votes
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
                 <div className="candidate-office-actions">
                   <a
@@ -315,7 +217,7 @@ export function CandidateGuide({
                     rel="noreferrer"
                     onClick={() => recordOfficialSource(office.id)}
                   >
-                    Read the official candidate page{' '}
+                    Campaign statements in the state voter guide{' '}
                     <ExternalLink aria-hidden="true" />
                   </a>
                   {office.id === 'board-of-equalization' && (
@@ -355,9 +257,9 @@ export function CandidateGuide({
 
       <div className="candidate-guide-cta">
         <p>
-          Candidate statements are supplied by candidates and are not checked
-          for accuracy by the state; a missing statement does not mean a
-          candidate is missing from the ballot.
+          Vote totals are the Secretary of State’s certified count. Candidate
+          statements are supplied by candidates and are not checked for
+          accuracy by the state.
         </p>
         <a
           href="#newsletter"
@@ -385,7 +287,7 @@ export function CandidateGuide({
             )
           }
         >
-          Review all 14 propositions
+          See all 14 proposition results
         </Link>
         <Link
           href="/california-deadlines"
@@ -396,7 +298,7 @@ export function CandidateGuide({
             )
           }
         >
-          Check election deadlines
+          Check the dates ahead
         </Link>
       </nav>
     </section>

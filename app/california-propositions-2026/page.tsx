@@ -6,31 +6,33 @@ import { PropositionGuide } from '@/components/proposition-guide';
 import { ReaderPulse } from '@/components/reader-pulse';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
+import { californiaPropositions } from '@/lib/california-propositions';
 import {
-  californiaPropositions,
-  propositionGuideVerifiedAt,
-} from '@/lib/california-propositions';
+  electionCertifiedAt,
+  electionResultSources,
+  propositionsPassed,
+} from '@/lib/election-results-2026';
 
 const origin = process.env.SITE_URL || 'https://www.goldencoastjournal.com';
 
 export const metadata: Metadata = {
-  title: 'California Propositions 2026; What Props 1 Through 45 Do',
+  title: 'California Propositions 2026 Results; What Passed and Failed',
   description:
-    'Search all 14 California propositions on the November 2026 ballot; compare what yes and no mean, fiscal effects and official voter-guide sources.',
+    'Certified results for all 14 California propositions on the November 2026 ballot; see what passed, what failed, what each does and what it could cost.',
   alternates: { canonical: '/california-propositions-2026' },
   openGraph: {
     type: 'website',
     url: '/california-propositions-2026',
-    title: 'California Propositions 2026; What Props 1 Through 45 Do',
+    title: 'California Propositions 2026 Results; What Passed and Failed',
     description:
-      'A neutral, searchable guide to all 14 statewide measures on California’s November 2026 ballot.',
+      'How California voted on all 14 statewide measures in November 2026, and what each one does.',
     images: ['/og.png'],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'California Propositions 2026; What Props 1 Through 45 Do',
+    title: 'California Propositions 2026 Results; What Passed and Failed',
     description:
-      'Search all 14 statewide measures; see what yes and no mean and open the official analysis.',
+      'What passed, what failed and what each measure does, from the certified count.',
     images: ['/og.png'],
   },
 };
@@ -39,9 +41,9 @@ export default function CaliforniaPropositionsPage() {
   const pageJson = JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
-    name: 'California Propositions 2026; What Props 1 Through 45 Do',
+    name: 'California Propositions 2026 Results; What Passed and Failed',
     url: `${origin}/california-propositions-2026`,
-    dateModified: propositionGuideVerifiedAt,
+    dateModified: electionCertifiedAt,
     isPartOf: { '@id': `${origin}/#organization` },
     mainEntity: {
       '@type': 'ItemList',
@@ -65,16 +67,16 @@ export default function CaliforniaPropositionsPage() {
 
       <header className="shell propositions-hero">
         <p className="eyebrow">November 3, 2026 general election</p>
-        <h1>California propositions; all 14 in one working guide.</h1>
+        <h1>California passed {propositionsPassed} of{' '}
+          {californiaPropositions.length} propositions.</h1>
         <p>
-          Search the ballot, check what yes and no mean and open the state’s
-          full analysis. The Journal does not make endorsements on this page;
-          the job here is to make the official record easier to use.
+          See how voters decided each measure, what it does and what the state
+          expects it to cost. The Journal does not make endorsements on this
+          page.
         </p>
         <div className="propositions-meta">
-          <span>Verified September 14, 2026</span>
+          <span>Certified December 11, 2026</span>
           <span>{californiaPropositions.length} statewide measures</span>
-          <span>Checklist stays in your browser</span>
         </div>
       </header>
 
@@ -96,21 +98,20 @@ export default function CaliforniaPropositionsPage() {
               analysis or proposed law.
             </p>
             <p>
-              Marking a proposition reviewed does not record a position. The
-              list is saved only in this browser and is not sent to the Journal
-              or the portfolio scorecard.
+              Results are the Secretary of State’s certified count, with every
+              precinct reporting. A measure passed if it won more yes votes
+              than no votes.
             </p>
             <p>
-              State propositions are only one part of a ballot. Candidate
-              contests and local measures depend on the voter’s address; use the
-              official candidate statements and county guide for those races.
+              Fiscal estimates were written before the election. They describe
+              what the state expected, not what has happened since.
             </p>
           </div>
         </div>
       </section>
 
       <section className="shell proposition-pulse">
-        <ReaderPulse pollId="proposition-explainer-priority-2026" />
+        <ReaderPulse pollId="coverage-priority-2026-09" />
       </section>
 
       <section
@@ -133,6 +134,15 @@ export default function CaliforniaPropositionsPage() {
           </a>
         </div>
         <ol>
+          <li>
+            <a
+              href={electionResultSources.statementOfVote}
+              target="_blank"
+              rel="noreferrer"
+            >
+              California Secretary of State: Statement of Vote, November 3, 2026
+            </a>
+          </li>
           {californiaPropositions.map((proposition) => (
             <li key={proposition.number}>
               <a
@@ -156,7 +166,7 @@ export default function CaliforniaPropositionsPage() {
           </li>
           <li>
             <a
-              href="https://www.fppc.ca.gov/transparency/top-contributors.html"
+              href="https://www.fppc.ca.gov/search-filings/top-10-contributors-list/"
               target="_blank"
               rel="noreferrer"
             >
@@ -165,7 +175,7 @@ export default function CaliforniaPropositionsPage() {
           </li>
         </ol>
         <p className="proposition-reference-note">
-          Need voting dates instead? Use the Journal’s{' '}
+          Looking for tax, health or workplace dates? Use the Journal’s{' '}
           <Link href="/california-deadlines">California deadlines tracker</Link>
           .
         </p>
@@ -174,11 +184,11 @@ export default function CaliforniaPropositionsPage() {
       <section className="proposition-newsletter" id="newsletter">
         <div className="shell proposition-newsletter-inner">
           <div>
-            <p className="eyebrow">The ballot; without the noise</p>
-            <h2>Know what changed before the ballot arrives.</h2>
+            <p className="eyebrow">After the election</p>
+            <h2>Follow what the measures change.</h2>
             <p>
-              Join the free Journal briefing for sourced California reporting,
-              practical voter information and no advertising trackers.
+              Join the free Journal briefing for sourced California reporting
+              and no advertising trackers.
             </p>
           </div>
           <NewsletterForm placement="propositions" />

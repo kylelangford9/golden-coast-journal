@@ -107,7 +107,7 @@ export function LiveNewsroom({
               alt={current.imageAlt}
               fill
               sizes="(max-width: 760px) 100vw, 640px"
-              priority
+              preload
             />
             <figcaption className="photo-caption">
               Photograph · {current.imageCredit}

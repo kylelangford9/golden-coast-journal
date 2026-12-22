@@ -53,7 +53,8 @@ assert.equal(
 
 const card = readFileSync('components/person-card.tsx', 'utf8');
 const article = readFileSync('app/article/[slug]/page.tsx', 'utf8');
-const css = readFileSync('app/globals.css', 'utf8');
+// A Windows checkout has CRLF line endings; the rules below are matched by line.
+const css = readFileSync('app/globals.css', 'utf8').replaceAll('\r\n', '\n');
 
 assert.match(
   card,
@@ -131,8 +132,7 @@ assert.match(directory, /nothing a reader types leaves the page/);
 assert.doesNotMatch(directory, /fetch\(/, 'filtering is local');
 assert.match(sitemap, /'\/people',/);
 assert.match(sitemap, /url: `\$\{origin\}\/people\/\$\{person\.slug\}`/);
-assert.match(header, /'People',/);
-assert.match(header, /item === 'People'\s*\?\s*'\/people'/);
+assert.match(header, /label: 'People', href: '\/people'/);
 
 // --- The picture's own card ----------------------------------------------
 

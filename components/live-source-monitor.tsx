@@ -98,14 +98,16 @@ export function LiveSourceMonitor({ initialSourceCount }: { initialSourceCount: 
           of a phone screen before the story even started. */}
       <div className="source-monitor-head">
         <span className="source-monitor-beacon" aria-hidden="true" />
-        <strong>{running ? 'Checking' : 'Live'}</strong>
+        <strong>{running ? 'Checking' : status ? 'Live' : 'Connecting'}</strong>
         <span className="source-monitor-count">
           {running
             ? `${status?.run?.feedsSucceeded ?? 0}/${status?.run?.feedSources ?? checked} desks`
-            : `${checked} desks · ${ago(freshest ? new Date(freshest).toISOString() : null, now)}`}
+            : !status
+              ? 'Reading the desks'
+              : `${checked} desks · ${ago(freshest ? new Date(freshest).toISOString() : null, now)}`}
         </span>
         <span className="source-monitor-next">
-          {running ? 'now' : countdown(status?.nextCheckAt || null, now)}
+          {running ? 'now' : !status ? '' : countdown(status?.nextCheckAt || null, now)}
         </span>
       </div>
     </div>

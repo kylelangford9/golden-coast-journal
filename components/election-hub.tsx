@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   ExternalLink,
   FileText,
-  MapPinned,
   Users,
 } from 'lucide-react';
 import { track } from '@vercel/analytics/react';
@@ -18,43 +17,32 @@ const electionPaths = [
   {
     id: 'statewide_candidates',
     eyebrow: 'Statewide offices',
-    title: 'Compare the candidates',
+    title: 'See every race',
     description:
-      'Search 24 names across nine office sections; see what each office controls and open the official statements.',
+      'Both candidates for each of nine offices, their votes, and what the job controls.',
     href: '/california-candidates-2026',
-    action: 'Open candidate guide',
+    action: 'Open the race results',
     icon: Users,
   },
   {
     id: 'statewide_propositions',
     eyebrow: 'Statewide measures',
-    title: 'Read all 14 propositions',
+    title: 'Understand all 14 propositions',
     description:
-      'Check what yes and no mean, review the fiscal effects and keep the state analysis attached.',
+      'What each measure does, how it fared, and what the state expects it to cost.',
     href: '/california-propositions-2026',
-    action: 'Open proposition guide',
+    action: 'Open the measure results',
     icon: FileText,
   },
   {
     id: 'election_deadlines',
     eyebrow: 'Dates and actions',
-    title: 'Put the deadlines in order',
+    title: 'Plan the dates ahead',
     description:
-      'Track registration, ballot mailing, early voting and Election Day; download the working calendar.',
+      'Tax, health coverage and workplace dates for early 2027, each tied to its agency.',
     href: '/california-deadlines',
-    action: 'Open deadline tracker',
+    action: 'Open the deadline tracker',
     icon: CalendarDays,
-  },
-  {
-    id: 'personalized_ballot',
-    eyebrow: 'Your district and county',
-    title: 'Find the ballot tied to you',
-    description:
-      'Move to California Voters for an address-based ballot lookup; the Journal does not receive your address.',
-    href: 'https://californiavoters.live/?utm_source=golden_coast_journal&utm_medium=referral&utm_campaign=california_election_hub_2026&utm_content=personalized_ballot',
-    action: 'Find my district ballot',
-    icon: MapPinned,
-    external: true,
   },
 ] as const;
 
@@ -80,15 +68,13 @@ function record(
   eventName:
     | 'election_hub_opened'
     | 'election_hub_path_selected'
-    | 'election_hub_official_source_opened'
-    | 'election_hub_ballot_tool_selected',
+    | 'election_hub_official_source_opened',
   metadata: Record<string, string>,
 ) {
   const analyticsNames = {
     election_hub_opened: 'Election Hub Opened',
     election_hub_path_selected: 'Election Hub Path Selected',
     election_hub_official_source_opened: 'Election Hub Official Source Opened',
-    election_hub_ballot_tool_selected: 'Election Hub Ballot Tool Selected',
   } as const;
   track(analyticsNames[eventName], metadata);
   trackPortfolioGrowth(eventName, metadata);
@@ -106,15 +92,11 @@ export function ElectionHub() {
     record('election_hub_opened', { surface: 'california_election_2026' });
   }, []);
 
-  function selectPath(id: string, external: boolean) {
-    const metadata = {
+  function selectPath(id: string) {
+    record('election_hub_path_selected', {
       surface: 'california_election_2026',
       destination: id,
-    };
-    record('election_hub_path_selected', metadata);
-    if (external && id === 'personalized_ballot') {
-      record('election_hub_ballot_tool_selected', metadata);
-    }
+    });
   }
 
   return (
@@ -125,20 +107,20 @@ export function ElectionHub() {
       >
         <div className="election-section-heading">
           <div>
-            <p className="eyebrow">Start with the question in front of you</p>
-            <h2 id="election-paths-title">Four paths; one election.</h2>
+            <p className="eyebrow">Go deeper</p>
+            <h2 id="election-paths-title">The detail behind the count.</h2>
           </div>
-          <p>
-            Statewide offices and propositions appear across California; district,
-            legislative, congressional, judicial and local contests depend on the
-            voter&apos;s address.
-          </p>
         </div>
         <div className="election-path-grid">
           {electionPaths.map((item, index) => {
             const Icon = item.icon;
-            const content = (
-              <>
+            return (
+              <Link
+                key={item.id}
+                className="election-path-card"
+                href={item.href}
+                onClick={() => selectPath(item.id)}
+              >
                 <div className="election-path-number">
                   <span>{String(index + 1).padStart(2, '0')}</span>
                   <Icon aria-hidden="true" />
@@ -147,34 +129,8 @@ export function ElectionHub() {
                 <h3>{item.title}</h3>
                 <p>{item.description}</p>
                 <strong>
-                  {item.action}{' '}
-                  {'external' in item ? (
-                    <ExternalLink aria-hidden="true" />
-                  ) : (
-                    <ArrowRight aria-hidden="true" />
-                  )}
+                  {item.action} <ArrowRight aria-hidden="true" />
                 </strong>
-              </>
-            );
-            return 'external' in item ? (
-              <a
-                key={item.id}
-                className="election-path-card"
-                href={item.href}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => selectPath(item.id, true)}
-              >
-                {content}
-              </a>
-            ) : (
-              <Link
-                key={item.id}
-                className="election-path-card"
-                href={item.href}
-                onClick={() => selectPath(item.id, false)}
-              >
-                {content}
               </Link>
             );
           })}
@@ -185,8 +141,8 @@ export function ElectionHub() {
         <div>
           <CheckCircle2 aria-hidden="true" />
           <p>
-            <strong>Go straight to the record;</strong> these links leave the Journal
-            for official California election systems.
+            <strong>Voter services.</strong> These links open official California
+            election systems.
           </p>
         </div>
         <nav aria-label="Official California election resources">
@@ -215,7 +171,7 @@ export function ElectionHub() {
 export function ElectionHubLink({
   placement,
   className,
-  children = 'Open the complete election guide',
+  children = 'Open the election results',
 }: {
   placement: 'homepage';
   className?: string;

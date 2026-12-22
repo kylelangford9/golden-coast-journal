@@ -4,16 +4,16 @@ import { sections } from '@/lib/content';
 import { NewsletterCtaLink } from '@/components/newsletter-cta-link';
 
 const nav = [
-  'Latest',
-  'Briefing Preview',
-  'Live Desk',
-  'People',
-  '2026 Election',
-  '2026 Candidates',
-  '2026 Propositions',
-  'Deadlines',
-  'Election Calendar',
-  ...sections,
+  { label: 'Latest', href: '/#latest' },
+  { label: 'Live Desk', href: '/live' },
+  { label: 'People', href: '/people' },
+  ...sections.map((section) => ({
+    label: section,
+    href: `/section/${section.toLowerCase()}`,
+  })),
+  { label: 'Election Results', href: '/california-election-2026' },
+  { label: 'Deadlines', href: '/california-deadlines' },
+  { label: 'Briefing Preview', href: '/briefing' },
 ];
 
 export function SiteHeader() {
@@ -46,6 +46,10 @@ export function SiteHeader() {
                   </Link>
                 ))}
                 <Link href="/people">People in the Journal</Link>
+                <Link href="/california-election-2026">
+                  2026 election results
+                </Link>
+                <Link href="/california-deadlines">California deadlines</Link>
                 <Link href="/about">About</Link>
                 <Link href="/standards">Standards & AI policy</Link>
                 <Link href="/corrections">Corrections</Link>
@@ -87,31 +91,8 @@ export function SiteHeader() {
       <nav className="primary-nav" aria-label="Primary navigation">
         <div className="shell nav-track">
           {nav.map((item) => (
-            <Link
-              key={item}
-              href={
-                item === 'Latest'
-                  ? '/#latest'
-                  : item === 'Briefing Preview'
-                    ? '/briefing'
-                    : item === 'Live Desk'
-                      ? '/live'
-                      : item === 'People'
-                        ? '/people'
-                      : item === '2026 Election'
-                        ? '/california-election-2026'
-                      : item === '2026 Candidates'
-                        ? '/california-candidates-2026'
-                        : item === '2026 Propositions'
-                          ? '/california-propositions-2026'
-                          : item === 'Deadlines'
-                            ? '/california-deadlines'
-                            : item === 'Election Calendar'
-                              ? '/article/california-2026-general-election-deadlines'
-                              : `/section/${item.toLowerCase()}`
-              }
-            >
-              {item}
+            <Link key={item.href} href={item.href}>
+              {item.label}
             </Link>
           ))}
         </div>

@@ -5,44 +5,36 @@ import { CandidateGuideLink } from '@/components/candidate-guide-link';
 import { NewsletterForm } from '@/components/newsletter-form';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
-import { californiaDeadlines } from '@/lib/california-deadlines';
+import {
+  californiaDeadlines,
+  pacificDate,
+  splitDeadlines,
+} from '@/lib/california-deadlines';
 
 const origin = process.env.SITE_URL || 'https://www.goldencoastjournal.com';
 
 export const metadata: Metadata = {
-  title: 'California Deadlines 2026; Election, Tax and Wage Dates',
+  title: 'California Deadlines 2027; Tax, Health Coverage and Wage Dates',
   description:
-    'Track current California election, tax and workplace dates for 2026 and early 2027; filter the list, open official sources and add the dates to your calendar.',
+    'California tax, health coverage, student aid and workplace dates for early 2027; open the official source for each and add them to your calendar.',
   alternates: { canonical: '/california-deadlines' },
   openGraph: {
     type: 'website',
     url: '/california-deadlines',
-    title: 'California Deadlines 2026; Election, Tax and Wage Dates',
+    title: 'California Deadlines 2027; Tax, Health Coverage and Wage Dates',
     description:
-      'A sourced, filterable calendar of California election, tax and workplace dates.',
+      'A sourced calendar of California tax, health coverage and workplace dates.',
     images: ['/og.png'],
   },
 };
 
-function pacificDate() {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    timeZone: 'America/Los_Angeles',
-  }).formatToParts(new Date());
-  const value = Object.fromEntries(
-    parts.map((part) => [part.type, part.value]),
-  );
-  return `${value.year}-${value.month}-${value.day}`;
-}
-
 export default async function CaliforniaDeadlinesPage() {
   await connection();
   const today = pacificDate();
+  const { upcoming } = splitDeadlines(californiaDeadlines, today);
   const references = Array.from(
     new Map(
-      californiaDeadlines.flatMap((deadline) =>
+      upcoming.flatMap((deadline) =>
         deadline.sources.map((source) => [source.url, source]),
       ),
     ).values(),
@@ -50,14 +42,14 @@ export default async function CaliforniaDeadlinesPage() {
   const pageJson = JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
-    name: 'California Deadlines 2026; Election, Tax and Wage Dates',
+    name: 'California Deadlines 2027; Tax, Health Coverage and Wage Dates',
     url: `${origin}/california-deadlines`,
-    dateModified: '2026-09-14',
+    dateModified: '2026-12-22',
     isPartOf: { '@id': `${origin}/#organization` },
     mainEntity: {
       '@type': 'ItemList',
-      numberOfItems: californiaDeadlines.length,
-      itemListElement: californiaDeadlines.map((deadline, index) => ({
+      numberOfItems: upcoming.length,
+      itemListElement: upcoming.map((deadline, index) => ({
         '@type': 'ListItem',
         position: index + 1,
         name: deadline.title,
@@ -77,12 +69,13 @@ export default async function CaliforniaDeadlinesPage() {
         <p className="eyebrow">A working California calendar</p>
         <h1>California deadlines; without the scavenger hunt.</h1>
         <p>
-          Election, tax and workplace dates that may change what Californians
-          need to do next; each entry links to the agency record behind it.
+          Tax, health coverage, student aid and workplace dates that may change
+          what Californians need to do next; each links to the agency behind
+          it.
         </p>
         <div className="deadlines-meta">
-          <span>Verified September 14, 2026</span>
-          <span>{californiaDeadlines.length} dates and changes</span>
+          <span>Updated December 22, 2026</span>
+          <span>{upcoming.length} dates ahead</span>
           <span>Pacific time</span>
         </div>
       </header>
@@ -129,9 +122,9 @@ export default async function CaliforniaDeadlinesPage() {
           ))}
         </ol>
         <p>
-          Need the people on the statewide ballot?{' '}
+          Looking for the November election?{' '}
           <CandidateGuideLink placement="deadlines">
-            Open the 2026 candidate guide
+            See who won
           </CandidateGuideLink>
         </p>
       </section>

@@ -3,26 +3,21 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  CheckCircle2,
   ChevronDown,
-  Circle,
   ExternalLink,
-  RotateCcw,
   Search,
 } from 'lucide-react';
 import { track } from '@vercel/analytics/react';
 import { Button } from '@/components/ui/button';
 import { CandidateGuideLink } from '@/components/candidate-guide-link';
 import { Input } from '@/components/ui/input';
-import { Progress } from '@/components/ui/progress';
 import type {
   CaliforniaProposition,
   PropositionTopic,
 } from '@/lib/california-propositions';
 import { propositionTopics } from '@/lib/california-propositions';
+import { propositionResults } from '@/lib/election-results-2026';
 import { trackPortfolioGrowth } from '@/lib/growth-client';
-
-const storageKey = 'gcj_california_propositions_2026_reviewed';
 
 function record(
   eventName: string,
@@ -57,30 +52,10 @@ export function PropositionGuide({
   const [topic, setTopic] = useState<'All' | PropositionTopic>('All');
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
-  const [reviewed, setReviewed] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     recordOnce('proposition_guide_opened', 'Proposition Guide Opened');
-    queueMicrotask(() => {
-      try {
-        const stored = JSON.parse(
-          window.localStorage.getItem(storageKey) || '[]',
-        );
-        if (!Array.isArray(stored)) return;
-        const allowed = new Set(propositions.map((item) => item.number));
-        setReviewed(
-          new Set(
-            stored.filter(
-              (value): value is number =>
-                typeof value === 'number' && allowed.has(value),
-            ),
-          ),
-        );
-      } catch {
-        // The checklist starts empty when stored state cannot be read.
-      }
-    });
-  }, [propositions]);
+  }, []);
 
   const visible = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -124,35 +99,6 @@ export function PropositionGuide({
     });
   }
 
-  function toggleReviewed(number: number) {
-    setReviewed((current) => {
-      const next = new Set(current);
-      const action = next.has(number) ? 'removed' : 'added';
-      if (action === 'removed') next.delete(number);
-      else next.add(number);
-      try {
-        window.localStorage.setItem(storageKey, JSON.stringify([...next]));
-      } catch {
-        // The checklist remains usable for the current page visit.
-      }
-      record('proposition_reviewed', 'Proposition Reviewed', {
-        action,
-        reviewed_count: next.size,
-      });
-      return next;
-    });
-  }
-
-  function clearReviewed() {
-    setReviewed(new Set());
-    try {
-      window.localStorage.removeItem(storageKey);
-    } catch {
-      // The current page state is already clear.
-    }
-    record('proposition_checklist_cleared', 'Proposition Checklist Cleared');
-  }
-
   function recordOfficialSource(number: number) {
     record(
       'proposition_official_source_opened',
@@ -166,27 +112,6 @@ export function PropositionGuide({
       className="proposition-guide"
       aria-labelledby="proposition-guide-title"
     >
-      <div className="proposition-guide-status">
-        <div>
-          <p className="eyebrow">Your review checklist</p>
-          <strong>
-            {reviewed.size} of {propositions.length} reviewed
-          </strong>
-          <p>
-            Saved only in this browser; the Journal does not receive your list.
-          </p>
-        </div>
-        <Progress
-          value={(reviewed.size / propositions.length) * 100}
-          aria-label={`${reviewed.size} of ${propositions.length} propositions reviewed`}
-        />
-        {reviewed.size > 0 && (
-          <Button type="button" variant="outline" onClick={clearReviewed}>
-            <RotateCcw aria-hidden="true" /> Clear
-          </Button>
-        )}
-      </div>
-
       <div className="proposition-guide-controls">
         <label htmlFor="proposition-search">
           <span className="visually-hidden">Search propositions</span>
@@ -226,7 +151,7 @@ export function PropositionGuide({
       <div className="proposition-guide-results">
         <div>
           <h2 id="proposition-guide-title">
-            California propositions on the 2026 ballot
+            How California voted on each measure
           </h2>
           <p aria-live="polite">
             Showing {visible.length} of {propositions.length} statewide
@@ -235,10 +160,10 @@ export function PropositionGuide({
         </div>
         <div className="proposition-guide-links">
           <CandidateGuideLink placement="propositions">
-            Candidate guide
+            Statewide winners
           </CandidateGuideLink>
           <a
-            href="https://www.fppc.ca.gov/transparency/top-contributors.html"
+            href="https://www.fppc.ca.gov/search-filings/top-10-contributors-list/"
             target="_blank"
             rel="noreferrer"
             onClick={() =>
@@ -253,7 +178,7 @@ export function PropositionGuide({
           >
             Top contributors <ExternalLink aria-hidden="true" />
           </a>
-          <Link href="/california-deadlines">Election deadlines</Link>
+          <Link href="/california-election-2026">All results</Link>
         </div>
       </div>
 
@@ -261,7 +186,7 @@ export function PropositionGuide({
         <ol className="proposition-list">
           {visible.map((proposition) => {
             const isExpanded = expanded.has(proposition.number);
-            const isReviewed = reviewed.has(proposition.number);
+            const result = propositionResults[proposition.number];
             const panelId = `proposition-${proposition.number}-details`;
             return (
               <li
@@ -277,6 +202,15 @@ export function PropositionGuide({
                     {proposition.topics.join('; ')}; {proposition.placedBy}
                   </p>
                   <h3>{proposition.shortTitle}</h3>
+                  <p className="proposition-result">
+                    <em
+                      className={`result-badge ${result.passed ? 'result-passed' : 'result-failed'}`}
+                    >
+                      {result.passed ? 'Passed' : 'Failed'}
+                    </em>
+                    <b>{result.yesPercent.toFixed(1)}% yes</b>
+                    <span>{result.noPercent.toFixed(1)}% no</span>
+                  </p>
                   <p>{proposition.summary}</p>
                   <p className="proposition-official-title">
                     Official title: {proposition.officialTitle}.{' '}
@@ -290,21 +224,8 @@ export function PropositionGuide({
                       aria-controls={panelId}
                       onClick={() => toggleExpanded(proposition.number)}
                     >
-                      {isExpanded ? 'Hide details' : 'What yes and no mean'}
+                      {isExpanded ? 'Hide details' : 'What yes and no meant'}
                       <ChevronDown aria-hidden="true" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      aria-pressed={isReviewed}
-                      onClick={() => toggleReviewed(proposition.number)}
-                    >
-                      {isReviewed ? (
-                        <CheckCircle2 aria-hidden="true" />
-                      ) : (
-                        <Circle aria-hidden="true" />
-                      )}
-                      {isReviewed ? 'Reviewed' : 'Mark reviewed'}
                     </Button>
                     <a
                       href={proposition.officialUrl}
@@ -326,11 +247,11 @@ export function PropositionGuide({
                   {isExpanded && (
                     <div className="proposition-consequences" id={panelId}>
                       <div>
-                        <span>Yes means</span>
+                        <span>Yes meant</span>
                         <p>{proposition.yesMeans}</p>
                       </div>
                       <div>
-                        <span>No means</span>
+                        <span>No meant</span>
                         <p>{proposition.noMeans}</p>
                       </div>
                       <div>
@@ -366,8 +287,8 @@ export function PropositionGuide({
 
       <div className="proposition-guide-cta">
         <p>
-          This checklist records research progress, not a vote choice; confirm
-          the final ballot language in the official voter guide.
+          Vote totals are the Secretary of State’s certified count. A measure’s
+          text and later court rulings can set when it takes effect.
         </p>
         <a
           href="#newsletter"

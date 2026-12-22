@@ -24,7 +24,9 @@ const pageEnhancementUpdates: Record<string, string> = {
   'california-2026-general-election-deadlines': '2026-09-14T02:52:00-07:00',
 };
 
-export function effectiveArticleUpdatedAt(article: Article) {
+export function effectiveArticleUpdatedAt(
+  article: Pick<Article, 'slug' | 'updatedAt'>,
+) {
   const enhancement = pageEnhancementUpdates[article.slug];
   if (!enhancement) return article.updatedAt;
   return Date.parse(enhancement) > Date.parse(article.updatedAt)
@@ -69,7 +71,7 @@ export const articles: Article[] = [
       },
       {
         name: 'California Secretary of State: General Election Key Dates and Deadlines',
-        url: 'https://www.sos.ca.gov/elections/upcoming-elections/general-election-november-3-2026/key-dates-deadlines',
+        url: 'https://www.sos.ca.gov/elections/prior-elections/statewide-election-results/general-election-november-3-2026/key-dates-deadlines',
       },
       {
         name: 'California Secretary of State: State Voter Information Guide vs. County Voter Information Guide',
@@ -320,7 +322,7 @@ export const articles: Article[] = [
     sources: [
       {
         name: 'California Secretary of State: General Election Key Dates and Deadlines',
-        url: 'https://www.sos.ca.gov/elections/upcoming-elections/general-election-november-3-2026/key-dates-deadlines',
+        url: 'https://www.sos.ca.gov/elections/prior-elections/statewide-election-results/general-election-november-3-2026/key-dates-deadlines',
       },
       {
         name: 'California Secretary of State: Election Dates and Resources',

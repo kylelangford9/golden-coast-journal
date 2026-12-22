@@ -5,18 +5,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { CalendarPlus, ExternalLink } from 'lucide-react';
 import { track } from '@vercel/analytics/react';
 import { Button } from '@/components/ui/button';
-import type {
-  CaliforniaDeadline,
-  DeadlineCategory,
+import {
+  splitDeadlines,
+  type CaliforniaDeadline,
+  type DeadlineCategory,
 } from '@/lib/california-deadlines';
 import { trackPortfolioGrowth } from '@/lib/growth-client';
 
-const filters: Array<'All' | DeadlineCategory> = [
-  'All',
-  'Elections',
-  'Taxes',
-  'Workplace',
-];
+type Filter = 'All' | DeadlineCategory;
 
 function trackOnce(eventName: string, analyticsName: string) {
   const key = `gcj_${eventName}_california_deadlines`;
@@ -37,7 +33,8 @@ function dateValue(date: string) {
 
 function countdown(date: string, today: string) {
   const days = Math.round((dateValue(date) - dateValue(today)) / 86_400_000);
-  if (days < 0) return 'Passed';
+  // Only a date range can have started and still be on the upcoming list.
+  if (days < 0) return 'Under way';
   if (days === 0) return 'Today';
   if (days === 1) return 'Tomorrow';
   return `${days} days`;
@@ -61,21 +58,27 @@ export function DeadlineTracker({
   deadlines: CaliforniaDeadline[];
   today: string;
 }) {
-  const [filter, setFilter] = useState<(typeof filters)[number]>('All');
-  const visible = useMemo(
-    () =>
-      deadlines.filter(
-        (deadline) => filter === 'All' || deadline.category === filter,
-      ),
-    [deadlines, filter],
+  const [filter, setFilter] = useState<Filter>('All');
+  const { upcoming, passed } = useMemo(
+    () => splitDeadlines(deadlines, today),
+    [deadlines, today],
   );
-  const next = deadlines.find((deadline) => dateValue(deadline.date) >= dateValue(today));
+  // Only the kinds of date still ahead; a filter that empties the list is
+  // not worth a button.
+  const filters: Filter[] = [
+    'All',
+    ...new Set(upcoming.map((deadline) => deadline.category)),
+  ];
+  const visible = upcoming.filter(
+    (deadline) => filter === 'All' || deadline.category === filter,
+  );
+  const next = upcoming[0];
 
   useEffect(() => {
     trackOnce('deadline_tracker_opened', 'Deadline Tracker Opened');
   }, []);
 
-  function selectFilter(value: (typeof filters)[number]) {
+  function selectFilter(value: Filter) {
     setFilter(value);
     const metadata = {
       surface: 'california_deadlines',
@@ -175,6 +178,33 @@ export function DeadlineTracker({
           </li>
         ))}
       </ol>
+
+      {passed.length ? (
+        <details className="deadline-passed">
+          <summary>{passed.length} dates that have passed</summary>
+          <ol className="deadline-list">
+            {passed.map((deadline) => (
+              <li id={deadline.id} key={deadline.id}>
+                <div className="deadline-date">
+                  <time dateTime={deadline.date}>
+                    {formattedDate(deadline.date, deadline.endDate)}
+                  </time>
+                </div>
+                <div className="deadline-copy">
+                  <p className="eyebrow">{deadline.category}</p>
+                  <h3>{deadline.title}</h3>
+                  <p>{deadline.summary}</p>
+                  {deadline.journalHref && (
+                    <div className="deadline-links">
+                      <Link href={deadline.journalHref}>Journal explainer</Link>
+                    </div>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </details>
+      ) : null}
 
       <div className="deadline-tracker-cta">
         <p>

@@ -101,7 +101,7 @@ export function confirmationEmailContent(confirmUrl: string, unsubscribeUrl: str
           </tr>
           <tr>
             <td style="padding:20px 28px 28px;border-top:1px solid #c9c1b2;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:#545148;">
-              <p style="margin:0 0 8px;">The Golden Coast Journal — Independent reporting from California to the world.</p>
+              <p style="margin:0 0 8px;">The Golden Coast Journal. Independent reporting from California to the world.</p>
               <p style="margin:0;"><a href="${escapeHtml(unsubscribeUrl)}" style="color:#545148;">Unsubscribe</a></p>
             </td>
           </tr>
@@ -131,7 +131,7 @@ function digestSubject(when = new Date()) {
     month: 'long',
     day: 'numeric',
   }).format(when);
-  return `California briefing — ${label}`;
+  return `California briefing: ${label}`;
 }
 
 export function digestEmailContent(
@@ -246,7 +246,7 @@ export function digestEmailContent(
           <tr>
             <td style="padding:8px 28px 28px;border-top:1px solid #c9c1b2;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:#545148;">
               <p style="margin:16px 0 8px;"><a href="${escapeHtml(home)}" style="color:#17364a;">Visit The Golden Coast Journal</a></p>
-              <p style="margin:0 0 8px;">The Golden Coast Journal — Independent reporting from California to the world.</p>
+              <p style="margin:0 0 8px;">The Golden Coast Journal. Independent reporting from California to the world.</p>
               <p style="margin:0;"><a href="${escapeHtml(unsubscribeUrl)}" style="color:#545148;">Unsubscribe</a></p>
             </td>
           </tr>

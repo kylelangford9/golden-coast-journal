@@ -36,7 +36,7 @@ for (const date of [
 }
 
 for (const source of [
-  'sos.ca.gov/elections/upcoming-elections/general-election-november-3-2026/key-dates-deadlines',
+  'sos.ca.gov/elections/prior-elections/statewide-election-results/general-election-november-3-2026/key-dates-deadlines',
   'ftb.ca.gov/pay/estimated-tax-payments.html',
   'irs.gov/publications/p505',
   'dir.ca.gov/DIRNews/2026/2026-66.html',

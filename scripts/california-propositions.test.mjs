@@ -12,7 +12,6 @@ const [
   pollData,
   homepage,
   articlePage,
-  header,
   footer,
   sitemap,
   newsletter,
@@ -25,7 +24,6 @@ const [
   read('lib/polls.ts'),
   read('app/page.tsx'),
   read('app/article/[slug]/page.tsx'),
-  read('components/site-header.tsx'),
   read('components/site-footer.tsx'),
   read('app/sitemap.ts'),
   read('components/newsletter-form.tsx'),
@@ -64,7 +62,7 @@ assert.match(page, /CollectionPage/);
 assert.match(page, /ItemList/);
 assert.match(page, /Sources and references/);
 assert.match(page, /NewsletterForm placement="propositions"/);
-assert.match(page, /ReaderPulse pollId="proposition-explainer-priority-2026"/);
+assert.match(page, /ReaderPulse pollId="coverage-priority-2026-09"/);
 assert.match(page, /does not make endorsements/);
 
 for (const eventName of [
@@ -72,23 +70,19 @@ for (const eventName of [
   'proposition_search_started',
   'proposition_filter_selected',
   'proposition_detail_opened',
-  'proposition_reviewed',
   'proposition_official_source_opened',
   'proposition_newsletter_selected',
 ]) {
   assert.ok(guide.includes(eventName), `missing metric ${eventName}`);
 }
-assert.match(guide, /window\.localStorage/);
+assert.match(guide, /propositionResults\[proposition\.number\]/);
+assert.match(detailPage, /propositionResults\[proposition\.number\]/);
+assert.doesNotMatch(guide, /reviewed/i, 'the pre-election checklist is gone');
 assert.doesNotMatch(guide, /vote_choice|yes_choice|no_choice|email|address/i);
-assert.doesNotMatch(
-  guide,
-  /proposition_number: number[\s\S]{0,250}proposition_reviewed/,
-);
 
 assert.match(pollData, /proposition-explainer-priority-2026/);
 assert.match(homepage, /PropositionGuideLink placement="homepage"/);
-assert.match(articlePage, /PropositionGuideLink placement="article"/);
-assert.match(header, /2026 Propositions/);
+assert.match(articlePage, /href="\/california-election-2026"/);
 assert.match(footer, /href="\/california-propositions-2026"/);
 assert.match(sitemap, /url: `\$\{origin\}\/california-propositions-2026`/);
 assert.match(sitemap, /californiaPropositions\.map/);
@@ -117,7 +111,7 @@ assert.match(
 );
 assert.match(
   detailPage,
-  /ReaderPulse pollId="proposition-explainer-priority-2026" compact/,
+  /ReaderPulse pollId="coverage-priority-2026-09" compact/,
 );
 assert.match(detailPage, /NewsletterForm placement="propositions"/);
 assert.match(detailPage, /editorialAssets\.californiaStateCapitol/);

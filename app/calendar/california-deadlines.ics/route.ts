@@ -1,6 +1,8 @@
 import { buildCaliforniaDeadlineCalendar } from '@/lib/california-deadlines';
 
+// Rebuilt daily so dates drop off the file once they pass.
 export const dynamic = 'force-static';
+export const revalidate = 86400;
 
 export function GET() {
   return new Response(buildCaliforniaDeadlineCalendar(), {

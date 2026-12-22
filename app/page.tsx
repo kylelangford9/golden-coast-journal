@@ -22,6 +22,12 @@ import { selectEditorialAsset } from '@/lib/editorial-assets';
 import { findMentionedOfficials, peopleInTheNews } from '@/lib/people';
 import { PersonPortrait } from '@/components/person-card';
 import { formatArticleDate } from '@/lib/content';
+import { californiaPropositions } from '@/lib/california-propositions';
+import {
+  candidateResults,
+  houseSeatsWon,
+  propositionsPassed,
+} from '@/lib/election-results-2026';
 import { editorialAssetLabel, editorialAssetForArticle } from '@/lib/imagery';
 
 export const metadata: Metadata = {
@@ -48,10 +54,11 @@ export default async function Home() {
       }),
     })),
   );
-  const [lead] = articles;
-  // A single deck at the top of the page carries the lead and everything
-  // behind it, so the reader can thumb the whole front page from one stack.
-  const deckStories = articles.slice(0, 12);
+  // The lead opens the page on its own, headline beside its picture. The deck
+  // under it and the ticker above it carry everything behind it, so no story
+  // is shown twice before a reader has seen the second one.
+  const [lead, ...behind] = articles;
+  const deckStories = behind.slice(0, 12);
   // The first official each story names, so a face appears at first mention.
   const deckOfficials = await Promise.all(
     deckStories.map(async (article) =>
@@ -68,7 +75,7 @@ export default async function Home() {
     selectEditorialAsset({ section: 'California', rotationKey: 'homepage-newsletter-band' }),
     selectEditorialAsset({
       section: 'California',
-      title: 'California 2026 election candidates propositions ballot deadlines',
+      title: 'California 2026 election results governor propositions',
       rotationKey: 'homepage-election-promo',
     }),
   ]);
@@ -104,45 +111,9 @@ export default async function Home() {
         </div>
       </div>
 
-      <section
-        className="shell top-stories"
-        aria-label="Across the Golden Coast"
-      >
+      <div className="shell home-near-me">
         <NewsNearMe />
-        <StoryDeck label="Across the Golden Coast">
-          {deckStories.map((article, index) => (
-            <article className="image-story" key={article.slug}>
-              <Link
-                href={`/article/${article.slug}`}
-                className="image-frame photo-frame ratio-card"
-              >
-                <Image
-                  src={article.imageUrl}
-                  alt={article.imageAlt}
-                  fill
-                  sizes="(max-width: 760px) 100vw, 50vw"
-                />
-                <span className="photo-caption">
-                  {editorialAssetLabel(
-                    editorialAssetForArticle(article),
-                  )}{' '}
-                  · {editorialAssetForArticle(article).credit}
-                </span>
-              </Link>
-              <p className="eyebrow">{article.section}</p>
-              <h3>
-                <Link href={`/article/${article.slug}`}>{article.title}</Link>
-              </h3>
-              <OfficialChip official={deckOfficials[index]} />
-              <p>{article.dek}</p>
-              <span>
-                <ArticleTime article={article} separator="after" />
-                {article.readingMinutes} min read
-              </span>
-            </article>
-          ))}
-        </StoryDeck>
-      </section>
+      </div>
 
       <section className="shell lead-grid" id="main-story">
         <article className="lead-copy">
@@ -193,13 +164,53 @@ export default async function Home() {
             src={leadImage.url}
             alt={leadImage.alt}
             fill
-            priority
+            preload
             sizes="(max-width: 900px) 100vw, 62vw"
           />
           <span className="photo-caption">
             {editorialAssetLabel(leadImage)} · {leadImage.credit}
           </span>
         </HomepageStoryLink>
+      </section>
+
+      <section
+        className="shell top-stories"
+        id="latest"
+        aria-label="Across the Golden Coast"
+      >
+        <StoryDeck label="Across the Golden Coast">
+          {deckStories.map((article, index) => (
+            <article className="image-story" key={article.slug}>
+              <Link
+                href={`/article/${article.slug}`}
+                className="image-frame photo-frame ratio-card"
+              >
+                <Image
+                  src={article.imageUrl}
+                  alt={article.imageAlt}
+                  fill
+                  sizes="(max-width: 760px) 100vw, 50vw"
+                />
+                <span className="photo-caption">
+                  {editorialAssetLabel(
+                    editorialAssetForArticle(article),
+                  )}{' '}
+                  · {editorialAssetForArticle(article).credit}
+                </span>
+              </Link>
+              <p className="eyebrow">{article.section}</p>
+              <h3>
+                <Link href={`/article/${article.slug}`}>{article.title}</Link>
+              </h3>
+              <OfficialChip official={deckOfficials[index]} />
+              <p>{article.dek}</p>
+              <span>
+                <ArticleTime article={article} separator="after" />
+                {article.readingMinutes} min read
+              </span>
+            </article>
+          ))}
+        </StoryDeck>
       </section>
 
       {inTheNews.length ? (
@@ -268,13 +279,17 @@ export default async function Home() {
         aria-labelledby="proposition-promo-title"
       >
         <div>
-          <p className="eyebrow">2026 California election desk</p>
+          <p className="eyebrow">2026 election results</p>
           <h2 id="proposition-promo-title">
-            Candidates, propositions and the dates that change the plan.
+            What California decided.
           </h2>
           <p>
-            Start with the statewide candidates; compare all 14 measures; then
-            put registration, ballot and voting dates in order.
+            Xavier Becerra won the governor’s race with{' '}
+            {candidateResults['Xavier Becerra'].percent}% of the vote. Voters
+            passed {propositionsPassed} of {californiaPropositions.length}{' '}
+            statewide measures, and Democrats won {houseSeatsWon.democratic} of
+            the state’s {houseSeatsWon.democratic + houseSeatsWon.republican}{' '}
+            House seats. The state certified the results on December 11.
           </p>
         </div>
         <figure className="promo-visual photo-frame ratio-card">
@@ -290,13 +305,17 @@ export default async function Home() {
           </figcaption>
         </figure>
         <div className="election-promo-actions">
-          <ElectionHubLink placement="homepage" />
-          <CandidateGuideLink placement="homepage" />
+          <ElectionHubLink placement="homepage">
+            Read the full results
+          </ElectionHubLink>
+          <CandidateGuideLink placement="homepage">
+            See who won
+          </CandidateGuideLink>
           <PropositionGuideLink placement="homepage">
-            Review propositions
+            See every measure
           </PropositionGuideLink>
           <Link href="/california-deadlines">
-            Check deadlines <ArrowRight aria-hidden="true" />
+            Dates still ahead <ArrowRight aria-hidden="true" />
           </Link>
         </div>
       </section>
@@ -341,7 +360,7 @@ export default async function Home() {
           </ol>
         ) : (
           <div className="signal-empty">
-            <p>No new primary-source signals right now.</p>
+            <p>Nothing new from our official sources in the last three days.</p>
             <p className="signal-empty-note">
               The desk re-checks California, national, world, business, climate
               and science sources every hour. Published reporting continues

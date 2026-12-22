@@ -11,6 +11,8 @@ import { findPersonCoverage } from '@/lib/people';
 
 type PersonPageProps = { params: Promise<{ slug: string }> };
 
+const STORIES_IN_FULL = 24;
+
 const origin = process.env.SITE_URL || 'https://www.goldencoastjournal.com';
 
 export async function generateMetadata({
@@ -32,7 +34,7 @@ export async function generateMetadata({
       description,
       images: person.photoUrl
         ? [{ url: person.photoUrl, alt: person.name }]
-        : undefined,
+        : ['/og.png'],
     },
   };
 }
@@ -50,6 +52,10 @@ export default async function PersonPage({ params }: PersonPageProps) {
 
   const count = person.stories.length;
   const latest = person.stories[0];
+  // The newest stories show the picture and the sentence; the rest are links.
+  // Drawing all of them the same way made the governor's page 700 KB.
+  const recent = person.stories.slice(0, STORIES_IN_FULL);
+  const earlier = person.stories.slice(STORIES_IN_FULL);
   const pageJson = JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
@@ -80,7 +86,8 @@ export default async function PersonPage({ params }: PersonPageProps) {
     },
     mainEntity: {
       '@type': 'ItemList',
-      itemListElement: person.stories.map((story, index) => ({
+      numberOfItems: count,
+      itemListElement: recent.map((story, index) => ({
         '@type': 'ListItem',
         position: index + 1,
         url: `${origin}/article/${story.slug}`,
@@ -159,7 +166,7 @@ export default async function PersonPage({ params }: PersonPageProps) {
         <section className="person-coverage" aria-labelledby="coverage-title">
           <h2 id="coverage-title">What the Journal has reported</h2>
           <ol>
-            {person.stories.map((story) => (
+            {recent.map((story) => (
               <li key={story.slug}>
                 <Link
                   href={`/article/${story.slug}`}
@@ -203,6 +210,26 @@ export default async function PersonPage({ params }: PersonPageProps) {
               </li>
             ))}
           </ol>
+          {earlier.length ? (
+            <details className="person-earlier">
+              <summary>
+                {earlier.length} earlier{' '}
+                {earlier.length === 1 ? 'story' : 'stories'}
+              </summary>
+              <ul>
+                {earlier.map((story) => (
+                  <li key={story.slug}>
+                    <Link href={`/article/${story.slug}`} prefetch={false}>
+                      {story.title}
+                    </Link>{' '}
+                    <time dateTime={story.publishedAt}>
+                      {formatArticleDate(story.publishedAt)}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
         </section>
 
         {person.alongside.length ? (

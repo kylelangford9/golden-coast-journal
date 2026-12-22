@@ -1,6 +1,6 @@
 import type { Article } from '@/lib/content';
 import { canonicalName, matchPeople, type Span } from '@/lib/name-matching';
-import { listPublished } from '@/lib/repository';
+import { listPublishedArchive } from '@/lib/repository';
 import { getSupabase, unwrap } from '@/lib/supabase-server';
 import { excerptAround } from '@/lib/text';
 
@@ -333,28 +333,44 @@ export type PersonCoverage = Person & {
 };
 
 const COVERAGE_MS = 10 * 60_000;
-let coverageCache: {
-  people: Map<string, PersonCoverage>;
-  loadedAt: number;
-} | null = null;
+type CoverageCache = { people: Map<string, PersonCoverage>; loadedAt: number };
+/** Keyed by how many days back it reaches; 0 is the whole archive. */
+const coverageCache = new Map<number, CoverageCache>();
+/** Builds under way, so readers who arrive together share one. */
+const coverageBuilds = new Map<number, Promise<Map<string, PersonCoverage>>>();
 
 /**
  * Every person the Journal has named in a published story, with those stories.
  *
  * It runs the same matcher the article page runs, over every published story,
  * so a person's page lists exactly the stories whose cards point to it. Built
- * once and held for ten minutes, like the register it reads.
+ * once and held for ten minutes, like the register it reads. A caller that
+ * only needs recent days says so and is not made to wait for the archive.
  */
-export async function peopleCoverage(): Promise<Map<string, PersonCoverage>> {
-  if (coverageCache && Date.now() - coverageCache.loadedAt < COVERAGE_MS)
-    return coverageCache.people;
+export async function peopleCoverage(
+  days = 0,
+): Promise<Map<string, PersonCoverage>> {
+  const held = coverageCache.get(days);
+  if (held && Date.now() - held.loadedAt < COVERAGE_MS) return held.people;
+  const underWay = coverageBuilds.get(days);
+  if (underWay) return underWay;
+  const build = buildCoverage(days).finally(() => coverageBuilds.delete(days));
+  coverageBuilds.set(days, build);
+  return build;
+}
+
+async function buildCoverage(
+  days: number,
+): Promise<Map<string, PersonCoverage>> {
   let rows: RegisterRow[] = [];
   try {
     rows = await loadRegister();
   } catch {
     return new Map();
   }
-  const stories = await listPublished(500);
+  const stories = await listPublishedArchive(
+    days ? new Date(Date.now() - days * 86_400_000) : undefined,
+  );
   const people = new Map<string, PersonCoverage>();
   const together = new Map<string, Map<string, number>>();
 
@@ -405,7 +421,7 @@ export async function peopleCoverage(): Promise<Map<string, PersonCoverage>> {
       }));
   }
 
-  coverageCache = { people, loadedAt: Date.now() };
+  coverageCache.set(days, { people, loadedAt: Date.now() });
   return people;
 }
 
@@ -433,7 +449,7 @@ export async function findPersonCoverage(slug: string) {
  */
 export async function peopleInTheNews(days = 7, limit = 8) {
   const since = Date.now() - days * 86_400_000;
-  return [...(await peopleCoverage()).values()]
+  return [...(await peopleCoverage(days)).values()]
     .map((person) => ({
       person: stripCoverage(person),
       recent: person.stories.filter(

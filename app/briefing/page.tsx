@@ -90,7 +90,7 @@ export default async function BriefingPage() {
             src={heroImage.url}
             alt={heroImage.alt}
             fill
-            priority
+            preload
             sizes="(max-width: 900px) 100vw, 1100px"
           />
           <figcaption className="photo-caption">

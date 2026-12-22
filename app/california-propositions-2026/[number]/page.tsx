@@ -11,6 +11,11 @@ import {
   californiaPropositions,
   propositionGuideVerifiedAt,
 } from '@/lib/california-propositions';
+import {
+  electionCertifiedAt,
+  electionResultSources,
+  propositionResults,
+} from '@/lib/election-results-2026';
 import { editorialAssetLabel, editorialAssets } from '@/lib/imagery';
 
 const origin = process.env.SITE_URL || 'https://www.goldencoastjournal.com';
@@ -42,8 +47,10 @@ export async function generateMetadata({
   const proposition = findProposition(number);
   if (!proposition) return {};
   const path = `/california-propositions-2026/${proposition.number}`;
-  const title = `California Proposition ${proposition.number} 2026; What Yes and No Mean`;
-  const description = `California Proposition ${proposition.number}: ${proposition.shortTitle}. Compare what yes and no mean, fiscal effects and the official 2026 voter guide.`;
+  const result = propositionResults[proposition.number];
+  const outcome = result.passed ? 'Passed' : 'Failed';
+  const title = `California Proposition ${proposition.number} 2026 ${outcome}; ${result.passed ? 'What It Does' : 'What It Would Have Done'}`;
+  const description = `California Proposition ${proposition.number}, ${proposition.shortTitle.toLowerCase()}, ${outcome.toLowerCase()} with ${result.yesPercent.toFixed(1)}% voting yes. See the vote, ${result.passed ? 'what it does' : 'what it would have done'} and the state’s cost estimate.`;
 
   return {
     title,
@@ -55,7 +62,7 @@ export async function generateMetadata({
       title,
       description,
       publishedTime: propositionGuideVerifiedAt,
-      modifiedTime: propositionGuideVerifiedAt,
+      modifiedTime: electionCertifiedAt,
       authors: [`${origin}/authors/kyle-langford`],
       images: [
         {
@@ -79,6 +86,8 @@ export default async function PropositionPage({
   const { number } = await params;
   const proposition = findProposition(number);
   if (!proposition) return null;
+  const result = propositionResults[proposition.number];
+  const outcome = result.passed ? 'passed' : 'failed';
   const index = californiaPropositions.findIndex(
     (item) => item.number === proposition.number,
   );
@@ -91,10 +100,10 @@ export default async function PropositionPage({
       {
         '@type': 'Article',
         '@id': `${pageUrl}#article`,
-        headline: `California Proposition ${proposition.number} 2026; what yes and no mean`,
+        headline: `California Proposition ${proposition.number} 2026 ${outcome}; ${result.passed ? 'what it does' : 'what it would have done'}`,
         description: proposition.summary,
         datePublished: propositionGuideVerifiedAt,
-        dateModified: propositionGuideVerifiedAt,
+        dateModified: electionCertifiedAt,
         isAccessibleForFree: true,
         image: propositionImage.url,
         mainEntityOfPage: pageUrl,
@@ -148,22 +157,36 @@ export default async function PropositionPage({
           </nav>
           <p className="eyebrow">November 3, 2026 general election</p>
           <h1>
-            California Proposition {proposition.number}; what a yes or no vote
-            means.
+            Proposition {proposition.number} {outcome}: {proposition.shortTitle}
           </h1>
+          <p className="proposition-result">
+            <em
+              className={`result-badge ${result.passed ? 'result-passed' : 'result-failed'}`}
+            >
+              {result.passed ? 'Passed' : 'Failed'}
+            </em>
+            <b>
+              {result.yesPercent.toFixed(1)}% yes (
+              {result.yesVotes.toLocaleString('en-US')})
+            </b>
+            <span>
+              {result.noPercent.toFixed(1)}% no (
+              {result.noVotes.toLocaleString('en-US')})
+            </span>
+          </p>
           <p className="proposition-detail-dek">{proposition.summary}</p>
           <div className="proposition-detail-byline">
             <span>
               By <Link href="/authors/kyle-langford">Kyle Langford</Link>
             </span>
-            <time dateTime={propositionGuideVerifiedAt}>
-              Verified September 14, 2026
+            <time dateTime={electionCertifiedAt}>
+              Results certified December 11, 2026
             </time>
           </div>
           <PropositionShare
             origin={origin}
             number={proposition.number}
-            title={`California Proposition ${proposition.number} 2026; what yes and no mean`}
+            title={`California Proposition ${proposition.number} 2026 ${outcome}; ${result.passed ? 'what it does' : 'what it would have done'}`}
           />
         </header>
 
@@ -172,7 +195,7 @@ export default async function PropositionPage({
             src={propositionImage.url}
             alt={propositionImage.alt}
             fill
-            priority
+            preload
             sizes="(max-width: 1480px) 100vw, 1420px"
           />
           <figcaption>
@@ -192,7 +215,8 @@ export default async function PropositionPage({
             <section aria-labelledby="bottom-line">
               <p className="eyebrow">Bottom line</p>
               <h2 id="bottom-line">
-                What Proposition {proposition.number} does
+                What Proposition {proposition.number}{' '}
+                {result.passed ? 'does' : 'would have done'}
               </h2>
               <p>{proposition.summary}</p>
               <p>
@@ -207,20 +231,24 @@ export default async function PropositionPage({
               aria-label="Vote effects"
             >
               <div>
-                <p className="eyebrow">A yes vote</p>
-                <h2>Yes means</h2>
+                <p className="eyebrow">If voters said yes</p>
+                <h2>What yes meant</h2>
                 <p>{proposition.yesMeans}</p>
               </div>
               <div>
-                <p className="eyebrow">A no vote</p>
-                <h2>No means</h2>
+                <p className="eyebrow">If voters said no</p>
+                <h2>What no meant</h2>
                 <p>{proposition.noMeans}</p>
               </div>
             </section>
 
             <section aria-labelledby="fiscal-effect">
               <p className="eyebrow">State estimate</p>
-              <h2 id="fiscal-effect">What it could cost</h2>
+              <h2 id="fiscal-effect">
+                {result.passed
+                  ? 'What it could cost'
+                  : 'What it could have cost'}
+              </h2>
               <p>{proposition.fiscalEffect}</p>
               <p>
                 That is the fiscal effect summarized from the state voter guide.
@@ -235,8 +263,15 @@ export default async function PropositionPage({
               <p>
                 This explainer is a starting point. The Secretary of State’s
                 guide carries the impartial analysis, fiscal estimate, arguments
-                for and against the measure, rebuttals and proposed law. Read
-                that record before making a decision.
+                for and against the measure, rebuttals and proposed law. The{' '}
+                <a
+                  href={electionResultSources.statementOfVote}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Statement of Vote
+                </a>{' '}
+                carries the certified count.
               </p>
               <a
                 href={proposition.officialUrl}
@@ -278,7 +313,8 @@ export default async function PropositionPage({
             </dl>
             <p>
               Neutral service guide; no endorsement. Facts last checked against
-              California’s official voter guide on September 14, 2026.
+              California’s official voter guide on September 14, 2026; results
+              certified December 11, 2026.
             </p>
           </aside>
         </div>
@@ -307,17 +343,17 @@ export default async function PropositionPage({
       </article>
 
       <section className="shell proposition-pulse">
-        <ReaderPulse pollId="proposition-explainer-priority-2026" compact />
+        <ReaderPulse pollId="coverage-priority-2026-09" compact />
       </section>
 
       <section className="proposition-newsletter" id="newsletter">
         <div className="shell proposition-newsletter-inner">
           <div>
-            <p className="eyebrow">The ballot; without the noise</p>
-            <h2>Keep the official record within reach.</h2>
+            <p className="eyebrow">After the election</p>
+            <h2>Follow what the measures change.</h2>
             <p>
-              Join the free Journal briefing for sourced California reporting,
-              practical voter information and no advertising trackers.
+              Join the free Journal briefing for sourced California reporting
+              and no advertising trackers.
             </p>
           </div>
           <NewsletterForm placement="propositions" />

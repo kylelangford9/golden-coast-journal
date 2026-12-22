@@ -148,7 +148,22 @@ export function fromArticleRow(row: ArticleRow): Article {
   };
 }
 
-export async function seedDatabase() {
+let seeding: Promise<void> | null = null;
+
+/**
+ * Seeds the bundled stories and sources once per server, not once per read.
+ * Every page used to send both writes to the database before it could ask for
+ * a story. A failed attempt is forgotten so the next reader tries again.
+ */
+export function seedDatabase(): Promise<void> {
+  seeding ??= seedOnce().catch((error) => {
+    seeding = null;
+    throw error;
+  });
+  return seeding;
+}
+
+async function seedOnce() {
   const db = getSupabase();
   unwrap(
     await db
@@ -160,7 +175,7 @@ export async function seedDatabase() {
     'Unable to seed Journal articles',
   );
   // A source is seeded only if it is missing. Once its row exists the
-  // database is what counts: this runs on every page and every newsroom run,
+  // database is what counts: this runs on every server start,
   // and overwriting the row switched NOAA back on minutes after it was
   // switched off.
   unwrap(
@@ -195,6 +210,16 @@ function reportFallback(source: string, error: unknown) {
   );
 }
 
+const SIGNAL_WINDOW_DAYS = 3;
+const SIGNALS_PER_SOURCE = 2;
+
+/**
+ * What official sources have put out in the last few days, newest first.
+ *
+ * It used to sort by score alone, so an item from last week stayed under
+ * "Developing now" until something outscored it. Items the newsroom turned
+ * down are left out, and one busy source cannot fill the list.
+ */
 export async function listDevelopingSignals(
   limit = 5,
 ): Promise<DevelopingSignal[]> {
@@ -206,9 +231,14 @@ export async function listDevelopingSignals(
         .select(
           'id,title,external_url,published_at,discovered_at,gcj_sources!inner(name,homepage_url,section)',
         )
-        .order('score', { ascending: false })
+        .neq('status', 'rejected')
+        .gte(
+          'published_at',
+          new Date(Date.now() - SIGNAL_WINDOW_DAYS * 86_400_000).toISOString(),
+        )
+        .lte('published_at', new Date().toISOString())
         .order('published_at', { ascending: false })
-        .limit(Math.max(1, Math.min(limit, 10))),
+        .limit(60),
       'Unable to load developing signals',
     ) as unknown as Array<{
       id: string;
@@ -218,7 +248,13 @@ export async function listDevelopingSignals(
       discovered_at: string;
       gcj_sources: { name: string; homepage_url: string; section: string };
     }>;
-    return rows.map((row) => ({
+    const perSource = new Map<string, number>();
+    const picked = rows.filter((row) => {
+      const used = perSource.get(row.gcj_sources.name) || 0;
+      perSource.set(row.gcj_sources.name, used + 1);
+      return used < SIGNALS_PER_SOURCE;
+    });
+    return picked.slice(0, Math.max(1, Math.min(limit, 10))).map((row) => ({
       id: row.id,
       title: decodeHtmlEntities(row.title),
       url: row.external_url,
@@ -249,6 +285,140 @@ export async function listPublished(limit = 50): Promise<Article[]> {
     return rows.length ? rows.map(fromArticleRow) : articles;
   } catch (error) {
     reportFallback('listPublished', error);
+    return articles;
+  }
+}
+
+export type StoryPage = { stories: Article[]; total: number };
+
+/**
+ * One page of a desk's whole archive. Filtering the newest 50 stories instead
+ * told readers that Nation and World were "opening soon" when both had
+ * published stories that were simply older than that.
+ */
+export async function listPublishedInSection(
+  section: string,
+  { limit = 24, offset = 0 } = {},
+): Promise<StoryPage> {
+  if (!/^[a-z0-9 -]+$/i.test(section)) return { stories: [], total: 0 };
+  try {
+    await seedDatabase();
+    const result = await getSupabase()
+      .from('gcj_articles')
+      .select('*', { count: 'exact' })
+      .eq('status', 'published')
+      .ilike('section', section)
+      .order('published_at', { ascending: false })
+      .range(offset, offset + limit - 1);
+    // A page past the end is an empty page, not an outage.
+    if (result.error?.code === 'PGRST103') return { stories: [], total: 0 };
+    const rows = unwrap(result, 'Unable to load the desk') as ArticleRow[];
+    return { stories: rows.map(fromArticleRow), total: result.count ?? 0 };
+  } catch (error) {
+    reportFallback('listPublishedInSection', error);
+    const own = articles.filter(
+      (item) => item.section.toLowerCase() === section.toLowerCase(),
+    );
+    return { stories: own.slice(offset, offset + limit), total: own.length };
+  }
+}
+
+/** Searches every published story, best match first. */
+export async function searchPublished(
+  query: string,
+  { limit = 24, offset = 0 } = {},
+): Promise<StoryPage> {
+  try {
+    const rows = unwrap(
+      await getSupabase().rpc('gcj_search_articles', {
+        search_text: query,
+        page_size: limit,
+        page_offset: offset,
+      }),
+      'Unable to search stories',
+    ) as Array<{ article: ArticleRow; total: number }>;
+    return {
+      stories: rows.map((row) => fromArticleRow(row.article)),
+      total: Number(rows[0]?.total ?? 0),
+    };
+  } catch (error) {
+    reportFallback('searchPublished', error);
+    const needle = query.toLowerCase();
+    const found = articles.filter((item) =>
+      [item.title, item.dek, item.section, ...item.body]
+        .join(' ')
+        .toLowerCase()
+        .includes(needle),
+    );
+    return { stories: found.slice(offset, offset + limit), total: found.length };
+  }
+}
+
+// The database returns at most 1,000 rows to one request, so anything that
+// needs the whole archive has to ask for it in pages.
+const ARCHIVE_PAGE = 500;
+
+async function readArchive<T>(columns: string, since?: string): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += ARCHIVE_PAGE) {
+    let request = getSupabase()
+      .from('gcj_articles')
+      .select(columns)
+      .eq('status', 'published');
+    if (since) request = request.gte('published_at', since);
+    const page = unwrap(
+      await request
+        .order('published_at', { ascending: false })
+        .order('id')
+        .range(from, from + ARCHIVE_PAGE - 1),
+      'Unable to load the archive',
+    ) as unknown as T[];
+    rows.push(...page);
+    if (page.length < ARCHIVE_PAGE) return rows;
+  }
+}
+
+export type StoryIndexEntry = Pick<
+  Article,
+  'slug' | 'section' | 'updatedAt' | 'publishedAt' | 'featured'
+>;
+
+/** Every published story's address and dates, without its text. */
+export async function listPublishedIndex(): Promise<StoryIndexEntry[]> {
+  try {
+    await seedDatabase();
+    const rows = await readArchive<
+      Pick<
+        ArticleRow,
+        | 'slug'
+        | 'section'
+        | 'updated_at'
+        | 'published_at'
+        | 'created_at'
+        | 'featured'
+      >
+    >('slug,section,updated_at,published_at,created_at,featured');
+    return rows.map((row) => ({
+      slug: row.slug,
+      section: row.section,
+      updatedAt: row.updated_at,
+      publishedAt: row.published_at || row.created_at,
+      featured: row.featured,
+    }));
+  } catch (error) {
+    reportFallback('listPublishedIndex', error);
+    return articles;
+  }
+}
+
+/** Every published story in full, or only those since a moment. */
+export async function listPublishedArchive(since?: Date): Promise<Article[]> {
+  try {
+    await seedDatabase();
+    const rows = await readArchive<ArticleRow>('*', since?.toISOString());
+    return rows.map(fromArticleRow);
+  } catch (error) {
+    reportFallback('listPublishedArchive', error);
     return articles;
   }
 }

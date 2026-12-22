@@ -72,7 +72,7 @@ export default function KyleLangfordAuthorPage() {
               src={portrait.url}
               alt={portrait.alt}
               fill
-              priority
+              preload
               sizes="(max-width: 760px) 100vw, 340px"
             />
             <figcaption className="photo-caption">

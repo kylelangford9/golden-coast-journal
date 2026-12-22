@@ -42,9 +42,11 @@ for (const affiliatedProject of [
 }
 
 assert.ok(polls.includes("id: 'voter-guide-help-priority-2026'"));
-assert.ok(articlePage.includes('pollId="voter-guide-help-priority-2026"'));
-assert.ok(articlePage.includes('<PropositionGuideLink placement="article" />'));
-assert.ok(articlePage.includes('<CandidateGuideLink placement="article" />'));
+// The vote is over: the guide opens by saying so and points at the results.
+assert.match(
+  articlePage,
+  /preElectionGuides = new Set\(\[[^\]]*'california-voter-guide-2026-mailing-state-county'/,
+);
 assert.ok(packageJson.includes('test:voter-guide'));
 
 for (const source of [content, polls, articlePage]) {

@@ -6,11 +6,19 @@ import { SiteHeader } from '@/components/site-header';
 import { StoryDeck } from '@/components/story-deck';
 import { SiteFooter } from '@/components/site-footer';
 import { ArticleTime } from '@/components/article-time';
+import { Pager, StoryList, pageNumber } from '@/components/story-list';
 import { sections } from '@/lib/content';
-import { listPublished } from '@/lib/repository';
+import { listPublished, listPublishedInSection } from '@/lib/repository';
 import { editorialAssetLabel, editorialAssetForArticle } from '@/lib/imagery';
 
-type SectionProps = { params: Promise<{ section: string }> };
+type SectionProps = {
+  params: Promise<{ section: string }>;
+  searchParams: Promise<{ page?: string | string[] }>;
+};
+
+/** The deck at the top deals the newest; everything after it is listed. */
+const DECK_SIZE = 8;
+const PAGE_SIZE = 24;
 
 /**
  * A desk exists if it is on the masthead, or if a published story is filed
@@ -22,30 +30,31 @@ type SectionProps = { params: Promise<{ section: string }> };
  * created by a single row, and it stays invisible until someone clicks it.
  * Following the data instead means a live story can never link into nothing.
  */
-function sectionExists(slug: string, published: { section: string }[]) {
+function sectionExists(slug: string, ownStories: number) {
   const wanted = slug.toLowerCase();
   return (
-    sections.some((item) => item.toLowerCase() === wanted) ||
-    published.some((item) => item.section.toLowerCase() === wanted)
+    ownStories > 0 || sections.some((item) => item.toLowerCase() === wanted)
   );
 }
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: SectionProps): Promise<Metadata> {
   const { section } = await params;
   const title = section.charAt(0).toUpperCase() + section.slice(1);
-  const articles = await listPublished();
-  const hasOwnStories = articles.some(
-    (item) => item.section.toLowerCase() === section.toLowerCase(),
-  );
-  if (!sectionExists(section, articles)) {
+  const page = pageNumber((await searchParams).page);
+  const { total } = await listPublishedInSection(section, { limit: 1 });
+  const hasOwnStories = total > 0;
+  if (!sectionExists(section, total)) {
     return { title: 'Section not found', robots: { index: false } };
   }
   return {
-    title,
+    title: page > 1 ? `${title}, page ${page}` : title,
     description: `Latest ${title} reporting and analysis from The Golden Coast Journal.`,
-    alternates: { canonical: `/section/${section.toLowerCase()}` },
+    alternates: {
+      canonical: `/section/${section.toLowerCase()}${page > 1 ? `?page=${page}` : ''}`,
+    },
     // An empty desk shows four stories borrowed from other desks. Fine for a reader who
     // lands on it, a near-duplicate of those desks for a crawler. Index it once it has
     // reporting of its own.
@@ -53,17 +62,27 @@ export async function generateMetadata({
   };
 }
 
-export default async function SectionPage({ params }: SectionProps) {
+export default async function SectionPage({
+  params,
+  searchParams,
+}: SectionProps) {
   const { section } = await params;
   const title = section.charAt(0).toUpperCase() + section.slice(1);
-  const articles = await listPublished();
-  if (!sectionExists(section, articles)) notFound();
-  const direct = articles.filter(
-    (item) => item.section.toLowerCase() === section.toLowerCase(),
-  );
+  const page = pageNumber((await searchParams).page);
+  const { stories: direct, total } = await listPublishedInSection(section, {
+    limit: PAGE_SIZE,
+    offset: (page - 1) * PAGE_SIZE,
+  });
+  // A page past the end has no stories, and neither does a desk that never
+  // had any; only the first of those is a wrong address.
+  if (!sectionExists(section, total) || (page > 1 && !direct.length))
+    notFound();
   const stories = direct.length
-    ? direct
-    : articles.filter((item) => item.section !== title).slice(0, 4);
+    ? page === 1
+      ? direct.slice(0, DECK_SIZE)
+      : []
+    : (await listPublished(4));
+  const listed = page === 1 ? direct.slice(DECK_SIZE) : direct;
 
   return (
     <main>
@@ -77,12 +96,15 @@ export default async function SectionPage({ params }: SectionProps) {
             : `Our ${title} desk is opening soon. Start with today’s essential reporting.`}
         </p>
       </header>
+      {stories.length ? (
       <section className="section-list shell" aria-label={`${title} stories`}>
         <StoryDeck label={`${title} stories`}>
         {stories.map((article, index) => (
           <article className="section-story" key={article.slug}>
             <div>
-              <span className="story-index">0{index + 1}</span>
+              <span className="story-index">
+                {String(index + 1).padStart(2, '0')}
+              </span>
               <p className="eyebrow">{article.section}</p>
               <h2>
                 <Link href={`/article/${article.slug}`}>{article.title}</Link>
@@ -111,6 +133,22 @@ export default async function SectionPage({ params }: SectionProps) {
         ))}
         </StoryDeck>
       </section>
+      ) : null}
+      {listed.length ? (
+        <section
+          className="section-archive shell"
+          aria-label={`More ${title} stories`}
+        >
+          <StoryList stories={listed} />
+          <Pager
+            page={page}
+            pages={Math.ceil(total / PAGE_SIZE)}
+            href={(target) =>
+              `/section/${section.toLowerCase()}${target > 1 ? `?page=${target}` : ''}`
+            }
+          />
+        </section>
+      ) : null}
       <SiteFooter />
     </main>
   );

@@ -1,17 +1,18 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
-import Link from 'next/link';
 import { Search } from 'lucide-react';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
-import { ArticleTime } from '@/components/article-time';
-import {
-  editorialAssetLabel,
-  editorialAssetForArticle,
-} from '@/lib/imagery';
-import { listPublished } from '@/lib/repository';
+import { Pager, StoryList, pageNumber } from '@/components/story-list';
+import { searchPublished } from '@/lib/repository';
 
-type SearchProps = { searchParams: Promise<{ q?: string }> };
+type SearchProps = {
+  searchParams: Promise<{
+    q?: string | string[];
+    page?: string | string[];
+  }>;
+};
+
+const PAGE_SIZE = 24;
 
 export const metadata: Metadata = {
   title: 'Search',
@@ -21,17 +22,16 @@ export const metadata: Metadata = {
 };
 
 export default async function SearchPage({ searchParams }: SearchProps) {
-  const { q = '' } = await searchParams;
-  const articles = await listPublished();
-  const needle = q.trim().toLowerCase();
-  const results = needle
-    ? articles.filter((article) =>
-        [article.title, article.dek, article.section, ...article.body]
-          .join(' ')
-          .toLowerCase()
-          .includes(needle),
-      )
-    : [];
+  const params = await searchParams;
+  const q = typeof params.q === 'string' ? params.q : '';
+  const page = pageNumber(params.page);
+  const needle = q.trim();
+  const { stories, total } = needle
+    ? await searchPublished(needle, {
+        limit: PAGE_SIZE,
+        offset: (page - 1) * PAGE_SIZE,
+      })
+    : { stories: [], total: 0 };
   return (
     <main>
       <SiteHeader />
@@ -51,45 +51,19 @@ export default async function SearchPage({ searchParams }: SearchProps) {
         </form>
         <p className="result-count">
           {needle
-            ? `${results.length} result${results.length === 1 ? '' : 's'} for “${q}”`
+            ? total || page === 1
+              ? `${total} ${total === 1 ? 'story' : 'stories'} for “${needle}”`
+              : 'There are no more stories on this page.'
             : 'Enter a topic, place or headline.'}
         </p>
-        <div className="search-results">
-          {results.map((article) => (
-            <article key={article.slug}>
-              <div>
-                <p className="eyebrow">{article.section}</p>
-                <h2>
-                  <Link href={`/article/${article.slug}`}>{article.title}</Link>
-                </h2>
-                <p>{article.dek}</p>
-                <span className="source-note">
-                  <ArticleTime article={article} separator="after" />
-                  {article.readingMinutes} min read
-                </span>
-              </div>
-              <Link
-                href={`/article/${article.slug}`}
-                className="search-image photo-frame ratio-card"
-                aria-hidden
-                tabIndex={-1}
-              >
-                <Image
-                  src={article.imageUrl}
-                  alt=""
-                  fill
-                  sizes="(max-width: 700px) 100vw, 30vw"
-                />
-                <span className="photo-caption">
-                  {editorialAssetLabel(
-                    editorialAssetForArticle(article),
-                  )}{' '}
-                  · {editorialAssetForArticle(article).credit}
-                </span>
-              </Link>
-            </article>
-          ))}
-        </div>
+        <StoryList stories={stories} />
+        <Pager
+          page={page}
+          pages={Math.ceil(total / PAGE_SIZE)}
+          href={(target) =>
+            `/search?q=${encodeURIComponent(needle)}&page=${target}`
+          }
+        />
       </section>
       <SiteFooter />
     </main>

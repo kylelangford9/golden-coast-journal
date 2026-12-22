@@ -44,7 +44,7 @@ export async function CaliforniaPulseMap() {
         </span>
         <span className="ca-map-note">
           {settled
-            ? 'California House results'
+            ? 'California House seats won; certified Dec. 11'
             : `${races.length} House seats; ${called} called`}
         </span>
       </figcaption>

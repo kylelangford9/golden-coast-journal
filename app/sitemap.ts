@@ -2,13 +2,13 @@ import type { MetadataRoute } from 'next';
 import { californiaPropositions } from '@/lib/california-propositions';
 import { effectiveArticleUpdatedAt, sections } from '@/lib/content';
 import { peopleCoverage } from '@/lib/people';
-import { listPublished } from '@/lib/repository';
+import { listPublishedIndex } from '@/lib/repository';
 
 const origin = process.env.SITE_URL || 'https://www.goldencoastjournal.com';
 const institutionalModified = new Date('2026-09-14T00:00:00.000Z');
 const homepageTemplateModified = new Date('2026-09-14T22:44:03.000Z');
 const articleTemplateModified = new Date('2026-09-14T21:08:32.137Z');
-const propositionPagesModified = new Date('2026-09-14T19:41:31.000Z');
+const propositionPagesModified = new Date('2026-12-22T00:00:00.000Z');
 
 export const revalidate = 900;
 
@@ -26,7 +26,7 @@ function laterDate(first: Date, second: Date) {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const articles = await listPublished();
+  const articles = await listPublishedIndex();
   const publicationModified = latestUpdate(articles);
   const staticPages: MetadataRoute.Sitemap = [
     {
@@ -41,11 +41,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'weekly',
       priority: 0.9,
     },
+    ...['/california-election-2026', '/california-candidates-2026'].map(
+      (path) => ({
+        url: `${origin}${path}`,
+        lastModified: propositionPagesModified,
+        changeFrequency: 'monthly' as const,
+        priority: 0.7,
+      }),
+    ),
     ...[
       '/about',
       '/briefing',
-      '/california-election-2026',
-      '/california-candidates-2026',
       '/california-deadlines',
       '/live',
       '/people',

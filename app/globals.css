@@ -4,6 +4,7 @@
 @import './propositions.css';
 @import './candidates.css';
 @import './election-hub.css';
+@import './archive.css';
 
 @theme inline {
   --color-background: var(--paper);
@@ -220,7 +221,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: safe center;
-  gap: clamp(18px, 3vw, 44px);
+  gap: clamp(16px, 1.75vw, 34px);
   min-height: 42px;
   overflow-x: auto;
   scrollbar-width: none;
@@ -253,7 +254,7 @@ button {
   display: grid;
   grid-template-columns: minmax(300px, 0.64fr) minmax(0, 1.36fr);
   gap: clamp(30px, 5vw, 82px);
-  padding-top: clamp(44px, 7vw, 94px);
+  padding-top: clamp(18px, 2.2vw, 32px);
   padding-bottom: 64px;
   border-bottom: 1px solid var(--ink);
 }
@@ -2149,7 +2150,7 @@ button {
 }
 .deadline-tracker-bar .eyebrow {
   grid-column: 1 / -1;
-  color: #e7b86d;
+  color: #e7b86d !important;
 }
 .deadline-tracker-bar strong {
   font-family: var(--font-serif), Georgia, serif;
@@ -2513,8 +2514,10 @@ button {
   .edition {
     display: none;
   }
+  /* The name is one line about 8.7 times its type size, so it follows the
+     screen: at a fixed 39px a phone cut off the last letters. */
   .wordmark {
-    font-size: 39px;
+    font-size: clamp(26px, 9.4vw, 39px);
   }
   .nav-track {
     justify-content: flex-start;
@@ -4057,11 +4060,9 @@ a.official-chip:focus-visible {
   }
 }
 
-/* News near Me sits in the strip between the ticker and the story deck, which
-   was empty: the top of the deck's padding and its hairline. The button pulls
-   up into that padding so the deck below does not move. */
+/* News near Me sits in its own strip between the ticker and the lead. */
 .near-me {
-  margin: -24px 0 22px;
+  margin: 0;
 }
 .near-me-bar {
   display: flex;

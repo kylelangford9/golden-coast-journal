@@ -17,6 +17,9 @@ export type DirectoryPerson = {
   latestTitle: string;
 };
 
+/** How many people show before a reader asks for the rest. */
+const FIRST_SHOWN = 60;
+
 type Sort = 'covered' | 'recent';
 
 const initialsOf = (name: string) => {
@@ -42,6 +45,7 @@ export function PeopleDirectory({
   const [group, setGroup] = useState('All');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('covered');
+  const [showAll, setShowAll] = useState(false);
 
   const shown = useMemo(() => {
     const needle = plain(query.trim());
@@ -58,6 +62,8 @@ export function PeopleDirectory({
           b.stories - a.stories,
     );
   }, [people, group, query, sort]);
+
+  const listed = showAll ? shown : shown.slice(0, FIRST_SHOWN);
 
   function choose(next: string) {
     setGroup(next);
@@ -105,7 +111,7 @@ export function PeopleDirectory({
       </p>
       {shown.length ? (
         <ul className="people-grid">
-          {shown.map((person) => (
+          {listed.map((person) => (
             <li key={person.slug}>
               <Link href={`/people/${person.slug}`}>
                 <span className="person-portrait photo-frame">
@@ -141,6 +147,15 @@ export function PeopleDirectory({
           office.
         </p>
       )}
+      {listed.length < shown.length ? (
+        <button
+          type="button"
+          className="people-more"
+          onClick={() => setShowAll(true)}
+        >
+          Show all {shown.length} people
+        </button>
+      ) : null}
     </div>
   );
 }

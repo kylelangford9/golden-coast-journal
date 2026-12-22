@@ -608,7 +608,6 @@
 
   .candidate-name-list li {
     align-items: flex-start;
-    flex-direction: column;
   }
 
   .candidate-name-list li > span {

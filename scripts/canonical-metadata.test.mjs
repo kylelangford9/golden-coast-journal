@@ -76,11 +76,11 @@ assert.match(author, /canonical:\s*KYLE_LANGFORD_AUTHOR\.path/);
 const section = await source('app/section/[section]/page.tsx');
 assert.match(
   section,
-  /canonical:\s*`\/section\/\$\{section\.toLowerCase\(\)\}`/,
+  /canonical:\s*`\/section\/\$\{section\.toLowerCase\(\)\}\$\{page > 1 \? `\?page=\$\{page\}` : ''\}`/,
 );
-assert.match(section, /if \(!sectionExists\(section, articles\)\) notFound\(\)/);
+assert.match(section, /if \(!sectionExists\(section, total\) [\s\S]{0,60}?notFound\(\)/);
 // A desk that exists only in the data must not 404 its own live stories.
-assert.match(section, /published\.some\(\(item\) => item\.section\.toLowerCase\(\) === wanted\)/);
+assert.match(section, /ownStories > 0 \|\| sections\.some/);
 
 const search = await source('app/search/page.tsx');
 assert.match(search, /robots:\s*{\s*index:\s*false,\s*follow:\s*true\s*}/);
